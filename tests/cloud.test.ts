@@ -31,6 +31,35 @@ async function fixture(options:Partial<CloudOptions>={}){const db=new MemoryData
   return{db,tokens,api,response,command,join,handler};}
 
 describe('cloud HTTP game protocol',()=>{
+  it('reads tour scenarios, dynamic sessions and ranged media without touching or ticking a due live game',async()=>{
+    const fetcher=vi.fn<typeof fetch>(async()=>new Response(new Uint8Array([2,3]),{status:206,headers:{'Content-Range':'bytes 1-2/3','Content-Type':'audio/mpeg'}}));const f=await fixture({fetcher});const captain=await f.join('polar');
+    f.db.game.state.teams[0].captainId=null;Object.assign(f.db.game.state,{phase:'rules',deadline:f.db.clock-1});f.db.game.state.settings.autopilot=true;
+    await f.db.putMedia({game_id:'live',id:'pure-media',record:{id:'pure-media',name:'Original audio',mime:'audio/mpeg',kind:'audio',bytes:3,duration:30,peaks:[],valid:true,createdAt:1000},source:{storagePath:'live/pure-media'}});
+    const before=structuredClone(f.db.game);const presence=structuredClone([...f.db.presences]);const audit=f.db.commands.size;
+    expect((await f.api('/api/tour/scenario','')).status).toBe(401);expect((await f.api('/api/tour/scenario',f.tokens.tv)).status).toBe(403);expect((await f.api('/api/tour/scenario',captain.token)).status).toBe(403);
+    expect((await f.api('/api/tour/scenario',f.tokens.admin,undefined,'bad')).status).toBe(400);expect((await f.api('/api/tour/scenario',f.tokens.host)).data).toEqual(f.db.game.scenario);
+    const session=await f.api<AuthSession>('/api/session',captain.token);expect(session.data.actor.role).toBe('spectator');expect(session.data.gameId).toBe('live');
+    expect((await f.api('/api/media/pure-media','')).status).toBe(401);expect((await f.api('/api/media/pure-media',captain.token)).status).toBe(403);
+    const media=await f.response('/api/media/pure-media',f.tokens.tv,undefined,'test-pure-tv',{Range:'bytes=1-2'});expect(media.status).toBe(206);expect(media.headers.get('Content-Range')).toBe('bytes 1-2/3');expect(new Uint8Array(await media.arrayBuffer())).toEqual(new Uint8Array([2,3]));expect(fetcher.mock.calls[0][1]?.headers).toEqual({Range:'bytes=1-2'});
+    expect(f.db.game).toEqual(before);expect([...f.db.presences]).toEqual(presence);expect(f.db.commands.size).toBe(audit);expect(f.db.loads.full).toBe(0);
+  });
+  it('keeps passwordless administration disabled by default and validates its code and device when enabled',async()=>{
+    const disabled=await fixture();const before=structuredClone(disabled.db.game);expect((await disabled.api('/api/open-admin','',{code:'202727'})).status).toBe(403);expect(disabled.db.sessions.size).toBe(3);expect(disabled.db.game).toEqual(before);expect((await disabled.api('/api/admin/scenario','')).status).toBe(401);
+    const enabled=await fixture({openAdmin:true});expect((await enabled.api('/api/open-admin','',{code:'wrong'})).status).toBe(403);expect((await enabled.api('/api/open-admin','',{code:'202727'},'bad')).status).toBe(400);expect((await enabled.api('/api/open-admin','',{code:'202727'},'')).status).toBe(400);expect(enabled.db.sessions.size).toBe(3);expect(enabled.db.commands.size).toBe(0);
+  });
+  it('issues fresh opaque admin sessions without loading, advancing or auditing the game',async()=>{
+    const f=await fixture({openAdmin:true});const before=structuredClone(f.db.game);const presence=structuredClone([...f.db.presences]);
+    const first=await f.api<AuthSession>('/api/open-admin','',{code:'202727'});const second=await f.api<AuthSession>('/api/open-admin','',{code:'202727'});
+    expect(first.status).toBe(200);expect(first.data.actor).toMatchObject({role:'admin',name:'Организатор'});expect(first.data.gameId).toBe('live');expect(first.data.expiresAt).toBe(f.db.clock+30*86400000);expect(first.data.token).toMatch(/^[a-f0-9]{64}$/);
+    expect(second.data.token).not.toBe(first.data.token);expect(second.data.actor.id).not.toBe(first.data.actor.id);expect(Object.values(f.tokens)).not.toContain(first.data.token);expect(f.db.sessions.size).toBe(5);
+    expect(f.db.sessions.get(await tokenHash(first.data.token))).toMatchObject({actor:first.data.actor,game_id:'live',expires_at:first.data.expiresAt});expect([...f.db.sessions.keys()]).not.toContain(first.data.token);
+    expect(f.db.game).toEqual(before);expect(f.db.loads).toEqual({thin:0,full:0});expect([...f.db.presences]).toEqual(presence);expect(f.db.commands.size).toBe(0);
+    expect((await f.api('/api/session',first.data.token)).data.actor.role).toBe('admin');expect((await f.api('/api/admin/scenario',first.data.token)).status).toBe(200);expect(f.db.game).toEqual(before);expect(f.db.commands.size).toBe(0);
+  });
+  it('rate limits passwordless administration before creating any session',async()=>{
+    const f=await fixture({openAdmin:true});const rate=vi.spyOn(f.db,'rate').mockResolvedValue(false);const before=structuredClone(f.db.game);
+    const result=await f.api('/api/open-admin','',{code:'202727'});expect(result.status).toBe(429);expect(result.data.code).toBe('RATE_LIMIT');expect(rate).toHaveBeenCalledWith('open-admin:test-host-main',60,60000);expect(f.db.sessions.size).toBe(3);expect(f.db.game).toEqual(before);expect(f.db.commands.size).toBe(0);
+  });
   it('accepts stale pause after a reaction, keeps a repeated pause stopped and preserves other revision and role checks',async()=>{
     const f=await fixture();await f.join('polar');const spectator=await f.join('polar');expect(spectator.actor.role).toBe('spectator');
     Object.assign(f.db.game.state,{phase:'rules',deadline:f.db.clock+10000});f.db.game.state.settings.autopilot=true;

@@ -1,4 +1,5 @@
 {
   "serverUrl": "https://br-spring-night-aiph22er-showapi.compute.c-4.us-east-1.aws.neon.tech",
-  "joinCode": "202727"
+  "joinCode": "202727",
+  "openAdmin": true
 }

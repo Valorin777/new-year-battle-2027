@@ -32,7 +32,7 @@ export interface CloudRepository {
 }
 export type RevisionSignal = { revision: number } | { reconnect: true };
 export type RevisionSubscribe = (listener: (event: RevisionSignal) => void) => Promise<() => void>;
-export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; now?: () => number; fetcher?: typeof fetch; subscribe?: RevisionSubscribe }
+export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; openAdmin?: boolean; now?: () => number; fetcher?: typeof fetch; subscribe?: RevisionSubscribe }
 const staff = (a: Actor) => a.role === 'admin' || a.role === 'host';
 const undoable = new Set(['buzz','answer','adjustScore','hint','next','skip','replay','ability','special','scene','setTeam','assignCaptain','finale','start']);
 const noRevision = new Set(['buzz','reaction','audioClaim','audioReady','audioEnded','ready','pause']);
@@ -111,6 +111,15 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
       const readBody=async()=>{if(Number(req.headers.get('Content-Length')||0)>2*1024*1024)failure('TOO_LARGE','JSON-файл больше 2 МБ.',413);const text=await req.text();if(text.length>2*1024*1024)failure('TOO_LARGE','JSON-файл больше 2 МБ.',413);try{return JSON.parse(text);}catch{failure('INVALID_INPUT','Не удалось прочитать данные JSON.');}};
       if(path==='/api/lobby'&&method==='GET'){const g=await db.load();return json({title:g.scenario.title,teams:g.state.teams.map(t=>({id:t.id,name:t.name,color:t.color,emblem:t.emblem,ready:t.ready,captainId:t.captainId,memberCount:t.members.length}))});}
       if(path==='/api/health'&&method==='GET')return json({online:true,serverTime:now(),serverUrl:options.frontendURL});
+      if(path==='/api/open-admin'&&method==='POST'){
+        if(options.openAdmin!==true)failure('FORBIDDEN','Вход без пароля не включён для этой игры.',403);
+        if(!/^[a-zA-Z0-9_-]{8,100}$/.test(clientId))failure('INVALID_CLIENT','Не удалось определить устройство. Обновите страницу.');
+        if(!await db.rate('open-admin:'+clientId,60,60000))failure('RATE_LIMIT','Слишком много входов. Подождите минуту.',429);
+        const data=await readBody();if(typeof data?.code!=='string'||data.code!==joinCode)failure('INVALID_CODE','Проверьте ссылку входа в игру.',403);
+        const value=newToken();const actor:Actor={id:randomId(),role:'admin',name:'Организатор'};const expiresAt=now()+30*86400000;
+        await db.putSession({token_hash:await tokenHash(value),actor,game_id:'live',expires_at:expiresAt});
+        return json({token:value,actor,gameId:'live',expiresAt} satisfies AuthSession);
+      }
       if(path==='/api/login'&&method==='POST'){
         if(!await db.rate('login:'+(req.headers.get('x-forwarded-for')||clientId||'unknown'),30,60000))failure('RATE_LIMIT','Слишком много попыток. Подождите минуту.',429);
         const data=loginSchema.parse(await readBody());const value=data.password.trim();const s=value.length>=24?await db.session(await tokenHash(value)):null;
@@ -130,6 +139,15 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
       if(token.length<24||token.length>200)failure('AUTH_REQUIRED','Откройте свою ссылку доступа к игре.',401);
       const hash=await tokenHash(token);const session=await db.session(hash);if(!session||session.revoked||session.expires_at<=now()||session.game_id!=='live')failure('AUTH_REQUIRED','Срок ссылки закончился или доступ отозван.',401);
       if(!/^[a-zA-Z0-9_-]{8,100}$/.test(clientId)&&!path.startsWith('/api/media/'))failure('INVALID_CLIENT','Не удалось определить устройство. Обновите страницу.');
+      if(path==='/api/session'&&method==='GET'){const game=await db.load();return json({actor:actorFor(session,game),gameId:'live',expiresAt:session.expires_at});}
+      if(path==='/api/tour/scenario'&&method==='GET'){if(!staff(session.actor))failure('FORBIDDEN','Сценарий доступен только организатору и ведущим.',403);return json((await db.load()).scenario);}
+      if(path.startsWith('/api/media/')&&method==='GET'){
+        const actor=session.actor;const media=await db.media();
+        const item=media.find(m=>m.id===decodeURIComponent(path.split('/').at(-1)!)&&!m.deleted_at);if(!item)failure('NOT_FOUND','Файл не найден.',404);if(item.record.kind==='audio'&&!staff(actor)&&actor.role!=='tv')failure('FORBIDDEN','Аудио доступно телевизору и ведущим.',403);
+        let target:string;if('storagePath'in item.source)target=await db.signedURL(item.source.storagePath);else{if(options.enableDeezer!==true)failure('REQUIRES_APPROVED_PROVIDER','Этот источник требует одобренного подключения. Загрузите собственную запись.',409);const id=item.source.trackId;if(!Number.isSafeInteger(id)||id<=0)failure('INVALID_MEDIA','Неверный источник аудио.');let cached=cache.get(id);if(!cached||cached.until<now()){const response=await fetcher('https://api.deezer.com/track/'+id,{signal:AbortSignal.timeout(10000)});if(!response.ok)failure('MEDIA_UNAVAILABLE','Источник музыки временно недоступен. Повторите попытку.',502);const data=await response.json();const parsed=new URL(data.preview||'https://invalid.local');if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('.dzcdn.net'))failure('MEDIA_UNAVAILABLE','У записи нет доступного фрагмента.',502);cached={url:parsed.href,until:now()+240000};cache.set(id,cached);}target=cached.url;}
+        const upstream=await fetcher(target,{headers:req.headers.has('Range')?{Range:req.headers.get('Range')!}:{},signal:AbortSignal.timeout(15000)});if(!upstream.ok&&upstream.status!==416)failure('MEDIA_UNAVAILABLE','Не удалось получить аудиофайл. Проверьте источник.',502);
+        const out=new Headers(headers);for(const key of ['content-type','content-length','content-range','accept-ranges']){const value=upstream.headers.get(key);if(value)out.set(key,value);}out.set('Content-Type',item.record.mime);return new Response(upstream.body,{status:upstream.status,headers:out});
+      }
       if(path==='/api/events'&&method==='GET'){
         if(!options.subscribe)failure('EVENTS_UNAVAILABLE','Мгновенные обновления недоступны. Игра продолжит обновляться автоматически.',501);
         if(!await db.rate('events:'+session.actor.id,30,60000))failure('RATE_LIMIT','Слишком много переподключений. Подождите минуту.',429);
@@ -169,7 +187,6 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
       const mediaDetails=session.actor.role==='admin'&&((path==='/api/admin/media'||path==='/api/admin/media-trash')&&method==='GET'||path.startsWith('/api/admin/media/')&&['PATCH','DELETE','POST'].includes(method));
       const [presence,media]=await Promise.all([db.presence(),db.media(mediaDetails)]);let g=await advance(session,presence,media);let actor=actorFor(session,g);
       const view=()=>project(g,session,presence,media);const admin=()=>{if(actor.role!=='admin')failure('FORBIDDEN','Требуется доступ организатора.',403);};
-      if(path==='/api/session'&&method==='GET')return json({actor,gameId:'live',expiresAt:session.expires_at});
       if(path==='/api/view'&&method==='GET'){
         const active=presence.filter(p=>p.seen_at>now()-8000).map(p=>[p.client_id,p.actor_id,p.role,p.preview]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
         const signature=JSON.stringify([g.revision,active,media.map(m=>[m.id,m.record.valid,m.record.duration,m.record.kind,m.deleted_at??null])]);
@@ -177,12 +194,6 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
         if(req.headers.get('If-None-Match')===headers.ETag)return new Response(null,{status:304,headers});return json(view());
       }
       if(path==='/api/tv-session'&&method==='POST'){if(!staff(actor))failure('FORBIDDEN','Телевизор открывает ведущий.',403);const value=newToken();const a:Actor={id:randomId(),role:'tv',name:'Эфирный экран'};const expires=now()+30*86400000;await db.putSession({token_hash:await tokenHash(value),actor:a,game_id:'live',expires_at:expires});return json({token:value,actor:a,gameId:'live',expiresAt:expires});}
-      if(path.startsWith('/api/media/')&&method==='GET'){
-        const item=media.find(m=>m.id===decodeURIComponent(path.split('/').at(-1)!)&&!m.deleted_at);if(!item)failure('NOT_FOUND','Файл не найден.',404);if(item.record.kind==='audio'&&!staff(actor)&&actor.role!=='tv')failure('FORBIDDEN','Аудио доступно телевизору и ведущим.',403);
-        let target:string;if('storagePath'in item.source)target=await db.signedURL(item.source.storagePath);else{if(options.enableDeezer!==true)failure('REQUIRES_APPROVED_PROVIDER','Этот источник требует одобренного подключения. Загрузите собственную запись.',409);const id=item.source.trackId;if(!Number.isSafeInteger(id)||id<=0)failure('INVALID_MEDIA','Неверный источник аудио.');let cached=cache.get(id);if(!cached||cached.until<now()){const response=await fetcher('https://api.deezer.com/track/'+id,{signal:AbortSignal.timeout(10000)});if(!response.ok)failure('MEDIA_UNAVAILABLE','Источник музыки временно недоступен. Повторите попытку.',502);const data=await response.json();const parsed=new URL(data.preview||'https://invalid.local');if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('.dzcdn.net'))failure('MEDIA_UNAVAILABLE','У записи нет доступного фрагмента.',502);cached={url:parsed.href,until:now()+240000};cache.set(id,cached);}target=cached.url;}
-        const upstream=await fetcher(target,{headers:req.headers.has('Range')?{Range:req.headers.get('Range')!}:{},signal:AbortSignal.timeout(15000)});if(!upstream.ok&&upstream.status!==416)failure('MEDIA_UNAVAILABLE','Не удалось получить аудиофайл. Проверьте источник.',502);
-        const out=new Headers(headers);for(const key of ['content-type','content-length','content-range','accept-ranges']){const value=upstream.headers.get(key);if(value)out.set(key,value);}out.set('Content-Type',item.record.mime);return new Response(upstream.body,{status:upstream.status,headers:out});
-      }
       if(path==='/api/command'&&method==='POST'){
         const packet=commandSchema.parse(await readBody()) as CommandEnvelope;const command=packet.command;
         if(!await db.rate('command:'+actor.id,staff(actor)||actor.role==='tv'?60:20,1000))failure('RATE_LIMIT','Слишком много действий. Подождите секунду.',429);

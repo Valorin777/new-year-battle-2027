@@ -1,4 +1,4 @@
-export interface LiveConfig { serverUrl: string; joinCode?: string; supabaseUrl?: string; publishableKey?: string }
+export interface LiveConfig { serverUrl: string; joinCode?: string; openAdmin?: boolean; supabaseUrl?: string; publishableKey?: string }
 const onPages = () => location.hostname.endsWith('github.io');
 let config: LiveConfig = { serverUrl: import.meta.env.VITE_SHOW_SERVER_URL || (onPages() ? '' : location.origin) };
 export function normalizeServerUrl(raw: string): string {

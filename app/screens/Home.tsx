@@ -104,12 +104,13 @@ export default function Home({ client, view, actor, onSession }: Props) {
   function open(entry: "admin" | "tv") {
     setError(null);
     setPassword("");
+    if (config.openAdmin) { location.hash = entry === "admin" ? "/host" : "/tv"; return; }
     if (
       connected &&
       entry === "admin" &&
       ["admin", "host"].includes(actor.role)
     ) {
-      location.hash = actor.role === "admin" ? "/admin" : "/host";
+      location.hash = "/host";
       return;
     }
     if (connected && entry === "tv" && actor.role === "tv") {
@@ -208,7 +209,7 @@ export default function Home({ client, view, actor, onSession }: Props) {
           <Brand />
         </a>
         <span>Первое января. Начинаем год со своих.</span>
-        <button onClick={() => open("admin")}>Войти</button>
+        <button onClick={() => open("admin")}>Управление</button>
       </header>
       <section className="show-home-hero">
         <div className="show-home-art" aria-hidden="true">
@@ -248,6 +249,7 @@ export default function Home({ client, view, actor, onSession }: Props) {
           На телефоне — кнопка команды. На телевизоре — музыка и шоу. Ведущему
           остаётся принимать ответы.
         </p>
+        {config.openAdmin && <p className="show-note"><a href="#/tour">Посмотреть автопрогон</a> — телевизор и телефон, команды играют сами.</p>}
         {connected && (
           <div className="show-connected-state">
             <h2>Вы уже в игре</h2>

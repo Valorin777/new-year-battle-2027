@@ -1209,6 +1209,7 @@ function SimpleHost({
         <div>
           <span className="simple-eyebrow">Ёлки, это баттл!</span>
           <h1 id="simple-host-title">Ведём праздник</h1>
+          <a className="simple-link-button" href="#/tour">Посмотреть автопрогон</a>
         </div>
         <button className="simple-link-button" onClick={onAdvanced}>
           Дополнительно

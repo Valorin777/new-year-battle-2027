@@ -56,6 +56,7 @@ export default {
     joinCode: process.env.NYB_JOIN_CODE || '202727',
     allowedOrigins: (process.env.NYB_ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
     enableDeezer: process.env.NYB_ENABLE_DEEZER === 'true',
+    openAdmin: process.env.NYB_OPEN_ADMIN === 'true',
     subscribe,
   }),
 };
