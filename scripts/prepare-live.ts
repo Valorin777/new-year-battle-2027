@@ -6,9 +6,11 @@ import type { Actor, Scenario } from '../shared/model';
 
 // Operator-only input and output stay outside Git. No live answers or access
 // tokens are accepted as command-line arguments or printed to the terminal.
-const projectId = 'nwnhnfyvbhgmgwhjlsxx';
+const previous = existsSync('.local/live-access.json') ? JSON.parse(readFileSync('.local/live-access.json', 'utf8')) : null;
+const projectId = process.env.NYB_PROJECT_ID || previous?.projectId || 'new-year-battle-2027';
 const frontend = 'https://valorin777.github.io/new-year-battle-2027/';
-const serverUrl = `https://${projectId}.supabase.co/functions/v1/show-api`;
+const serverUrl = process.env.NYB_SERVER_URL || previous?.serverUrl;
+if (!serverUrl) throw new Error('Set NYB_SERVER_URL for the intended live backend.');
 const scenario = scenarioSchema.parse(JSON.parse(readFileSync('.local/private-scenario.json', 'utf8'))) as Scenario;
 const key = Buffer.from(readFileSync('.local/content.key', 'utf8').trim(), 'hex');
 const iv = randomBytes(12); const cipher = createCipheriv('aes-256-gcm', key, iv);

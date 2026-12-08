@@ -44,7 +44,12 @@ export function createPostgresRepository(query: PostgresQuery, objects: PrivateO
       const result = await rows<CloudPresence>('select client_id,actor_id,role,preview,seen_at from public.nyb_presence where game_id=$1', ['live']);
       return result.map(p => ({ ...p, seen_at: Number(p.seen_at) }));
     },
-    media: () => rows<CloudMedia>('select game_id,id,record,source,deleted_at from public.nyb_media where game_id=$1', ['live']),
+    async media(details = false) {
+      const record = details ? 'record' : "record - 'peaks' as record";
+      const result = await rows<CloudMedia>('select game_id,id,'+record+',source,deleted_at from public.nyb_media where game_id=$1', ['live']);
+      // Keep MediaRecord structurally valid without transporting waveform arrays on heartbeats.
+      return details ? result : result.map(item => ({ ...item, record: { ...item.record, peaks: [] } }));
+    },
     async putMedia(media) {
       await rows('insert into public.nyb_media(game_id,id,record,source,deleted_at) values($1,$2,$3::jsonb,$4::jsonb,$5::bigint) on conflict(game_id,id) do update set record=excluded.record,source=excluded.source,deleted_at=excluded.deleted_at', ['live', media.id, JSON.stringify(media.record), JSON.stringify(media.source), media.deleted_at ?? null]);
     },

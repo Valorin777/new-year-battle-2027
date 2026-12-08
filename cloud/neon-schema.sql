@@ -60,7 +60,6 @@ alter table public.nyb_commands enable row level security;
 alter table public.nyb_limits enable row level security;
 revoke all on public.nyb_games,public.nyb_sessions,public.nyb_presence,public.nyb_media,public.nyb_commands,public.nyb_limits from public;
 
-drop function if exists public.nyb_commit(text,bigint,jsonb,jsonb,jsonb,jsonb,jsonb,text,text,jsonb,text,jsonb,text,boolean);
 create or replace function public.nyb_commit(
  p_game_id text,p_expected_revision bigint,p_state jsonb,p_scenario jsonb,
  p_undo jsonb,p_history jsonb,p_backups jsonb,p_actor_id text,p_event_id text,p_result jsonb,

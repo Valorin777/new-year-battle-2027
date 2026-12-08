@@ -1,6 +1,6 @@
-import { describe,expect,it } from 'vitest';
+import { describe,expect,it,vi } from 'vitest';
 import { createCloudHandler,tokenHash } from '../cloud/handler';
-import type { CloudGame,CloudMedia,CloudPresence,CloudRepository,CloudSession,CommitOptions } from '../cloud/handler';
+import type { CloudGame,CloudMedia,CloudPresence,CloudRepository,CloudSession,CommitOptions,CloudOptions,RevisionSignal } from '../cloud/handler';
 import { createGame } from '../engine/index';
 import { rehearsalScenario } from '../engine/rehearsal-content';
 import type { Actor,AuthSession,GameCommand,GameView } from '../shared/model';
@@ -11,7 +11,7 @@ class MemoryDatabase implements CloudRepository {
   loads={thin:0,full:0};async load(details=false){this.loads[details?'full':'thin']++;return{...structuredClone(this.game),...(!details?{undo:[],history:[],backups:[]}:{}),detailsLoaded:details};} async session(hash:string){return structuredClone(this.sessions.get(hash)??null);} async putSession(s:CloudSession){this.sessions.set(s.token_hash,structuredClone(s));}
   async touch(client_id:string,actor:Actor,preview:boolean){this.presences.set(client_id,{client_id,actor_id:actor.id,role:actor.role,preview,seen_at:this.clock});if(this.game.tv_client===client_id&&this.game.tv_actor===actor.id&&(this.game.tv_seen_at??0)>this.clock-8000)this.game.tv_seen_at=this.clock;}
   async disconnect(clientId:string,actorId:string){if(this.presences.get(clientId)?.actor_id===actorId)this.presences.delete(clientId);}
-  async presence(){return structuredClone([...this.presences.values()]);}async media(){return structuredClone(this.medias);}async putMedia(m:CloudMedia){this.medias=[...this.medias.filter(x=>x.id!==m.id),structuredClone(m)];}
+  async presence(){return structuredClone([...this.presences.values()]);}async media(details=false){return structuredClone(this.medias.map(item=>details?item:{...item,record:{...item.record,peaks:[]}}));}async putMedia(m:CloudMedia){this.medias=[...this.medias.filter(x=>x.id!==m.id),structuredClone(m)];}
   async audit(){return [...this.commands.values()];}async command(actorId:string,eventId:string){return this.commands.has(actorId+':'+eventId);}async rate(){return true;}async upload(){}async signedURL(path:string){return'https://storage.example/'+path;}
   async commit(revision:number,game:CloudGame,o:CommitOptions){await new Promise(r=>setTimeout(r,0));if(o.tokenHash){const s=this.sessions.get(o.tokenHash);if(!s||s.revoked||s.expires_at<=this.clock)return{ok:false,code:'AUTH_REQUIRED'};}
     if(o.eventId&&this.commands.has(o.actorId+':'+o.eventId))return{ok:true,duplicate:true};if(this.game.revision!==revision)return{ok:false,code:'CONFLICT'};
@@ -20,9 +20,9 @@ class MemoryDatabase implements CloudRepository {
     if(o.newSession)this.sessions.set(o.newSession.token_hash,structuredClone(o.newSession));if(o.revokeActor)for(const s of this.sessions.values())if(s.actor.id===o.revokeActor)s.revoked=true;if(o.eventId)this.commands.set(o.actorId+':'+o.eventId,o.result);return{ok:true};}
   async claim(clientId:string,actorId:string,cueId:string,hash:string){const s=this.sessions.get(hash);if(!s||s.revoked||s.actor.role!=='tv'||s.actor.id!==actorId)return{ok:false,code:'FORBIDDEN'};if(this.game.state.audioCueId!==cueId)return{ok:false,code:'STALE_CUE'};if(!['question-ready','playing'].includes(this.game.state.phase))return{ok:false,code:'INVALID_PHASE'};if(this.game.tv_client&&(this.game.tv_seen_at??0)>this.clock-8000&&(this.game.tv_client!==clientId||this.game.tv_actor!==actorId))return{ok:false,code:'TV_BUSY'};Object.assign(this.game,{tv_client:clientId,tv_actor:actorId,tv_seen_at:this.clock});return{ok:true};}
 }
-async function fixture(){const db=new MemoryDatabase();const tokens={admin:'a'.repeat(64),host:'h'.repeat(64),tv:'t'.repeat(64)};for(const role of ['admin','host','tv']as const)await db.putSession({token_hash:await tokenHash(tokens[role]),actor:{id:role+'-actor',role,name:'Тестовый участник'},game_id:'live',expires_at:999999999});
+async function fixture(options:Partial<CloudOptions>={}){const db=new MemoryDatabase();const tokens={admin:'a'.repeat(64),host:'h'.repeat(64),tv:'t'.repeat(64)};for(const role of ['admin','host','tv']as const)await db.putSession({token_hash:await tokenHash(tokens[role]),actor:{id:role+'-actor',role,name:'Тестовый участник'},game_id:'live',expires_at:999999999});
   await db.touch('test-tv-primary',{id:'tv-actor',role:'tv',name:'Телевизор'},false);
-  const handler=createCloudHandler(db,{frontendURL:'https://party.example/',joinCode:'202727',now:()=>db.clock,fetcher:async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'audio/mpeg'}})});
+  const handler=createCloudHandler(db,{frontendURL:'https://party.example/',joinCode:'202727',now:()=>db.clock,fetcher:async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'audio/mpeg'}}),...options});
   async function response(path:string,token=tokens.admin,body?:unknown,clientId='test-host-main',extra:Record<string,string>={},method=body===undefined?'GET':'POST'){
     return handler(new Request('https://cloud.example/functions/v1/show-api'+path,{method,headers:{Origin:'https://party.example','X-Show-Client':clientId,...(token?{Authorization:'Bearer '+token}:{}),...extra,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})}));}
   async function api<T=any>(path:string,token=tokens.admin,body?:unknown,clientId='test-host-main',extra:Record<string,string>={},method?:string){const r=await response(path,token,body,clientId,extra,method);return{status:r.status,data:await r.json()as T};}
@@ -31,6 +31,54 @@ async function fixture(){const db=new MemoryDatabase();const tokens={admin:'a'.r
   return{db,tokens,api,response,command,join,handler};}
 
 describe('cloud HTTP game protocol',()=>{
+  it('restarts after an old TV lease without pausing rules and still protects a lost primary TV during audio',async()=>{
+    const f=await fixture();const snapshot=(await f.api('/api/admin/snapshot')).data;
+    Object.assign(f.db.game,{tv_client:'old-tv-client',tv_actor:'tv-actor',tv_seen_at:f.db.clock-1000});
+    expect((await f.api('/api/admin/snapshot',f.tokens.admin,{snapshot})).data.phase).toBe('technical-pause');expect(f.db.game.tv_client).toBeNull();
+    expect((await f.command({type:'resume'})).data.ok).toBe(true);expect(f.db.game.state.phase).toBe('lobby');
+    expect((await f.command({type:'reset'})).data.view.phase).toBe('intro');
+    Object.assign(f.db.game,{tv_client:'old-tv-client',tv_actor:'tv-actor',tv_seen_at:f.db.clock-10000});const before=f.db.game.revision;
+    await f.api('/api/view',f.tokens.tv,undefined,'new-tv-client');expect(f.db.game.tv_client).toBeNull();expect(f.db.game.revision).toBe(before);
+    f.db.game.state.teams.forEach(t=>{t.ready=true;});
+    expect((await f.command({type:'start'})).data.view.phase).toBe('rules');f.db.clock+=400;
+    expect((await f.api<GameView>('/api/view',f.tokens.tv,undefined,'new-tv-client')).data.phase).toBe('rules');
+    Object.assign(f.db.game,{tv_client:'old-tv-client',tv_actor:'tv-actor',tv_seen_at:f.db.clock-10000});Object.assign(f.db.game.state,{phase:'playing',audioStartedAt:f.db.clock-1000,audioReady:true});
+    expect((await f.api<GameView>('/api/view',f.tokens.tv,undefined,'new-tv-client')).data.phase).toBe('technical-pause');expect(f.db.game.tv_client).toBeNull();
+    Object.assign(f.db.game,{tv_client:'new-tv-client',tv_actor:'tv-actor',tv_seen_at:f.db.clock});
+    expect((await f.command({type:'reset'})).data.view.phase).toBe('intro');expect(f.db.game.tv_client).toBeNull();
+  });
+  it('preserves waveforms through heartbeat, metadata edits, deletion and restoration',async()=>{
+    const f=await fixture();const peaks=Array.from({length:32},(_,i)=>i/32);const record={id:'waveform-record',name:'Original waveform',mime:'audio/mpeg',kind:'audio' as const,bytes:4800,duration:30,peaks,valid:true,createdAt:1000};
+    await f.db.putMedia({game_id:'live',id:record.id,record,source:{storagePath:'live/'+record.id}});
+    await f.api('/api/view');expect(f.db.medias[0].record.peaks).toEqual(peaks);
+    expect((await f.api('/api/admin/media')).data[0]).toEqual(record);
+    expect((await f.response('/api/admin/media/'+record.id,f.tokens.admin,undefined,'test-editor',{},'DELETE')).status).toBe(204);
+    expect((await f.api('/api/admin/media-trash')).data[0].peaks).toEqual(peaks);
+    const restored=await f.api('/api/admin/media/'+record.id+'/restore',f.tokens.admin,{});expect(restored.data).toEqual(record);
+    const nextPeaks=peaks.map(value=>1-value);const patched=await f.api('/api/admin/media/'+record.id,f.tokens.admin,{duration:31,peaks:nextPeaks,valid:true},'test-editor',{},'PATCH');
+    expect(patched.data.peaks).toEqual(nextPeaks);expect(patched.data.name).toBe(record.name);expect(patched.data.bytes).toBe(record.bytes);
+    await f.api('/api/view');expect(f.db.medias[0].record.peaks).toEqual(nextPeaks);expect(f.db.medias[0].source).toEqual({storagePath:'live/'+record.id});
+    expect((await f.api('/api/admin/media')).data[0]).toEqual({...record,duration:31,peaks:nextPeaks});
+  });
+  it('authenticates revision streams, emits only revisions and releases the subscription on cancel',async()=>{
+    let emit:(event:RevisionSignal)=>void=()=>{};let opened=0;let closed=0;
+    const f=await fixture({subscribe:async listener=>{opened++;emit=listener;return()=>{closed++;};}});
+    expect((await f.response('/api/events','')).status).toBe(401);expect(opened).toBe(0);
+    const response=await f.response('/api/events');expect(response.status).toBe(200);expect(response.headers.get('Content-Type')).toContain('text/event-stream');
+    const reader=response.body!.getReader();const decoder=new TextDecoder();expect(decoder.decode((await reader.read()).value)).toContain('data: {"revision":0}');
+    emit({revision:7});const event=decoder.decode((await reader.read()).value);expect(event).toBe('event: state\ndata: {"revision":7}\n\n');expect(event).not.toContain('CLOUD_PRIVATE_ANSWER');
+    expect(f.db.presences.has('test-host-main')).toBe(false);await reader.cancel();expect(closed).toBe(1);
+  });
+  it('closes pushed updates when access is revoked or the database listener disconnects',async()=>{
+    let emit:(event:RevisionSignal)=>void=()=>{};let closed=0;const f=await fixture({subscribe:async listener=>{emit=listener;return()=>{closed++;};}});
+    const first=(await f.response('/api/events')).body!.getReader();await first.read();emit({reconnect:true});expect((await first.read()).done).toBe(true);expect(closed).toBe(1);
+    vi.useFakeTimers();try{const second=(await f.response('/api/events')).body!.getReader();await second.read();f.db.sessions.get(await tokenHash(f.tokens.admin))!.revoked=true;await vi.advanceTimersByTimeAsync(15000);expect((await second.read()).done).toBe(true);expect(closed).toBe(2);}finally{vi.useRealTimers();}
+  });
+  it('preserves unsatisfied Range responses from private storage',async()=>{
+    const f=await fixture({fetcher:async()=>new Response(null,{status:416,headers:{'Content-Range':'bytes */3'}})});
+    await f.db.putMedia({game_id:'live',id:'range-media',record:{id:'range-media',name:'Original audio',mime:'audio/mpeg',kind:'audio',bytes:3,duration:30,peaks:[],valid:true,createdAt:1000},source:{storagePath:'live/range-media'}});
+    const response=await f.response('/api/media/range-media',f.tokens.tv,undefined,'test-range-tv',{Range:'bytes=10-20'});expect(response.status).toBe(416);expect(response.headers.get('Content-Range')).toBe('bytes */3');
+  });
   it('uses thin heartbeat and automatic transition reads without overwriting undo or backups',async()=>{const f=await fixture();f.db.game.undo=[{state:structuredClone(f.db.game.state),commandType:'adjustScore'}];f.db.game.history=[{id:'previous-history'}];f.db.game.backups=[{id:'previous-backup',at:10,state:structuredClone(f.db.game.state),scenario:structuredClone(f.db.game.scenario)}];await f.api('/api/view');expect(f.db.loads.full).toBe(0);Object.assign(f.db.game.state,{phase:'countdown',deadline:f.db.clock,startedAt:f.db.clock});f.db.game.state.settings.autopilot=true;await f.api('/api/view');expect(f.db.game.state.phase).toBe('round-intro');expect(f.db.loads.full).toBe(0);expect(f.db.game.undo).toHaveLength(1);expect(f.db.game.history[0].id).toBe('previous-history');expect(f.db.game.backups[0].id).toBe('previous-backup');await f.api('/api/admin/history');expect(f.db.loads.full).toBe(1);});
   it('bootstraps a staff session and its TV with the required client header',async()=>{const f=await fixture();const good=await f.api('/api/session');expect(good.status).toBe(200);expect(good.data.actor.role).toBe('admin');const missing=await f.handler(new Request('https://cloud.example/functions/v1/show-api/api/session',{headers:{Authorization:'Bearer '+f.tokens.admin}}));expect(missing.status).toBe(400);const tv=await f.api<AuthSession>('/api/tv-session',f.tokens.host,{},'test-host-bootstrap');expect(tv.status).toBe(200);expect(tv.data.actor.role).toBe('tv');expect((await f.api('/api/session',tv.data.token,undefined,'test-new-tv')).status).toBe(200);});
   it('uploads captain avatars and keeps deleted media recoverable',async()=>{const f=await fixture();const captain=await f.join('polar');const form=new FormData();form.set('file',new File([new Uint8Array([137,80,78,71,13,10,26,10,0])],'avatar.png',{type:'image/png'}));const upload=await f.handler(new Request('https://cloud.example/functions/v1/show-api/api/avatar',{method:'POST',headers:{Authorization:'Bearer '+captain.token,'X-Show-Client':'test-avatar-captain'},body:form}));expect(upload.status).toBe(200);const record=await upload.json();expect(record.kind).toBe('image');expect(record.valid).toBe(true);expect((await f.response('/api/admin/media/'+record.id,f.tokens.admin,undefined,'test-admin-media',{},'DELETE')).status).toBe(204);expect((await f.api('/api/admin/media')).data).toHaveLength(0);expect((await f.api('/api/admin/media-trash')).data).toHaveLength(1);expect((await f.api('/api/admin/media/'+record.id+'/restore',f.tokens.admin,{})).status).toBe(200);expect((await f.api('/api/admin/media')).data).toHaveLength(1);});

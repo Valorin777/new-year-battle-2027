@@ -79,7 +79,7 @@ export default function App() {
         try {
           const serverUrl = normalizeServerUrl(initial.params.get('server') || getDefaultServerUrl() || location.origin);
           if (location.protocol === 'https:' && serverUrl.startsWith('http:')) throw new Error('Откройте игру по локальному адресу сервера.');
-          const response = await fetch(apiUrl(serverUrl, '/api/session'), { headers: { Authorization: `Bearer ${token}`, 'X-Show-Client': randomId() }, signal: AbortSignal.timeout(8000) });
+          const response = await fetch(apiUrl(serverUrl, '/api/session'), { headers: { Authorization: `Bearer ${token}`, 'X-Show-Client': randomId(), 'X-Show-Preview': initial.params.get('preview') === '1' ? '1' : '0' }, signal: AbortSignal.timeout(8000) });
           if (!response.ok) throw new Error('Ссылка входа недействительна. Откройте свою личную ссылку заново.');
           const session = await response.json() as Omit<AuthSession, 'token'>;
           if (canceled) return;

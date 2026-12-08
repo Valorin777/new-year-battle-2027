@@ -9,7 +9,8 @@ export function normalizeServerUrl(raw: string): string {
 }
 export const getLiveConfig = () => config;
 export const getDefaultServerUrl = () => config.serverUrl;
-export const isCloudServer = (server: string) => /\/functions\/v1\//.test(server);
+export const isNeonServer = (server: string) => /\.compute\.[a-z0-9.-]+\.neon\.tech$/i.test(new URL(server || location.origin, location.origin).hostname);
+export const isCloudServer = (server: string) => /\/functions\/v1\//.test(server) || isNeonServer(server);
 export const apiUrl = (server: string, path: string) => normalizeServerUrl(server || location.origin) + '/' + path.replace(/^\/+/, '');
 let loading: Promise<LiveConfig> | undefined;
 export function loadLiveConfig(): Promise<LiveConfig> {

@@ -15,7 +15,7 @@ const repository:CloudRepository={
   touch:async(clientId,actor,preview)=>{value(await client.rpc('nyb_touch',{p_game_id:'live',p_client_id:clientId,p_actor_id:actor.id,p_role:actor.role,p_preview:preview}));},
   disconnect:async(clientId,actorId)=>{value(await client.from('nyb_presence').delete().eq('game_id','live').eq('client_id',clientId).eq('actor_id',actorId));},
   presence:async()=>value<CloudPresence[]>(await client.from('nyb_presence').select('*').eq('game_id','live')),
-  media:async()=>value<CloudMedia[]>(await client.from('nyb_media').select('*').eq('game_id','live')),
+  media:async(details=false)=>{const items=value<CloudMedia[]>(await client.from('nyb_media').select('*').eq('game_id','live'));return details?items:items.map(item=>({...item,record:{...item.record,peaks:[]}}));},
   putMedia:async media=>{value(await client.from('nyb_media').upsert(media,{onConflict:'game_id,id'}));},
   audit:async()=>value<{actor_id:string;event_id:string;result:Record<string,unknown>;at:number}[]>(await client.from('nyb_commands').select('actor_id,event_id,result,at').eq('game_id','live').order('at',{ascending:false}).limit(2000)).map(row=>({actorId:row.actor_id,eventId:row.event_id,at:row.at,...row.result})),
   command:async(actorId,eventId)=>!!value(await client.from('nyb_commands').select('event_id').eq('game_id','live').eq('actor_id',actorId).eq('event_id',eventId).maybeSingle()),

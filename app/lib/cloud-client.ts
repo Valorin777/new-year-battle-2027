@@ -1,7 +1,8 @@
-import { RealtimeClient } from '@supabase/realtime-js';
+import type { RealtimeClient } from '@supabase/realtime-js';
 import type { Actor, CommandEnvelope, CommandResult, ConnectionState, GameCommand, GameView, ShowClient } from '../../shared/model';
 import { randomId } from '../../shared/id';
-import { apiUrl, getLiveConfig } from './backend';
+import { apiUrl, getLiveConfig, isNeonServer } from './backend';
+import { watchRevisions } from './revision-stream';
 import type { SavedSession } from './client';
 
 /** Shared authoritative game over HTTPS; Realtime carries revision notifications only. */
@@ -20,13 +21,26 @@ export class CloudShowClient implements ShowClient {
   private pending = new Set<string>();
   private recent = new Map<string, number>();
   private etag: string | null = null;
+  private stopEvents: (() => void) | null = null;
+  private eventsConnected = false;
   constructor(private session: SavedSession, private preview = false) {
     this.actor = session.actor;
     const config = getLiveConfig();
     if (config.supabaseUrl && config.publishableKey) {
-      this.realtime = new RealtimeClient(`${config.supabaseUrl}/realtime/v1`, { params: { apikey: config.publishableKey }, reconnectAfterMs: tries => Math.min(500 * (tries + 1), 4000) });
-      this.realtime.channel('new-year-live', { config: { broadcast: { self: false } } })
-        .on('broadcast', { event: 'state' }, () => { void this.refresh(); }).subscribe();
+      void import('@supabase/realtime-js').then(({ RealtimeClient }) => {
+        if (this.closed) return;
+        this.realtime = new RealtimeClient(`${config.supabaseUrl}/realtime/v1`, { params: { apikey: config.publishableKey! }, reconnectAfterMs: tries => Math.min(500 * (tries + 1), 4000) });
+        this.realtime.channel('new-year-live', { config: { broadcast: { self: false } } })
+          .on('broadcast', { event: 'state' }, () => { void this.refresh(); }).subscribe();
+      }).catch(() => { /* Conditional polling also works without the optional provider client. */ });
+    }
+    if (isNeonServer(session.serverUrl)) {
+      this.stopEvents = watchRevisions(apiUrl(session.serverUrl, '/api/events'), this.headers(), revision => {
+        if (!this.view || revision > this.view.revision) void this.refresh();
+      }, connected => {
+        this.eventsConnected = connected;
+        if (!connected) { void this.refresh(); }
+      });
     }
     addEventListener('offline', this.offline);
     addEventListener('online', this.online);
@@ -53,7 +67,8 @@ export class CloudShowClient implements ShowClient {
   private schedule() {
     if (this.closed) return;
     if (this.timer) clearTimeout(this.timer);
-    const interval = this.actor.role === 'tv' && !this.preview ? 500 : 2500;
+    const activeCaptain = this.actor.role === 'captain' && ['question-ready', 'playing', 'buzz-open', 'answering'].includes(this.view?.phase || '');
+    const interval = this.actor.role === 'tv' && !this.preview ? 500 : activeCaptain && this.stopEvents && !this.eventsConnected ? 250 : 2500;
     this.timer = setTimeout(() => { void this.refresh(); }, interval);
   }
   private refresh(): Promise<void> {
@@ -131,6 +146,7 @@ export class CloudShowClient implements ShowClient {
   disconnect() {
     if (this.closed) return;
     this.closed = true; if (this.timer) clearTimeout(this.timer);
+    this.stopEvents?.(); this.stopEvents = null;
     this.aborts.forEach(controller => controller.abort()); this.aborts.clear();
     removeEventListener('offline', this.offline); removeEventListener('online', this.online); removeEventListener('pagehide', this.pagehide);
     this.sendDisconnect(); void this.realtime?.disconnect(); this.listeners.clear();

@@ -20,7 +20,7 @@ export interface CloudRepository {
   touch(clientId: string, actor: Actor, preview: boolean): Promise<void>;
   disconnect(clientId: string, actorId: string): Promise<void>;
   presence(): Promise<CloudPresence[]>;
-  media(): Promise<CloudMedia[]>;
+  media(details?: boolean): Promise<CloudMedia[]>;
   putMedia(media: CloudMedia): Promise<void>;
   audit(): Promise<unknown[]>;
   command(actorId: string, eventId: string): Promise<boolean>;
@@ -30,7 +30,9 @@ export interface CloudRepository {
   upload(path: string, blob: Blob): Promise<void>;
   signedURL(path: string): Promise<string>;
 }
-export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; now?: () => number; fetcher?: typeof fetch }
+export type RevisionSignal = { revision: number } | { reconnect: true };
+export type RevisionSubscribe = (listener: (event: RevisionSignal) => void) => Promise<() => void>;
+export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; now?: () => number; fetcher?: typeof fetch; subscribe?: RevisionSubscribe }
 const staff = (a: Actor) => a.role === 'admin' || a.role === 'host';
 const undoable = new Set(['buzz','answer','adjustScore','hint','next','skip','replay','ability','special','scene','setTeam','assignCaptain','finale','start']);
 const noRevision = new Set(['buzz','reaction','audioClaim','audioReady','audioEnded','ready']);
@@ -88,10 +90,11 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
     for(let i=0;i<8;i++){
       const g=await db.load();const revision=g.revision;const system:Actor={id:'cloud-timer',role:'admin',name:'Автоматический эфир'};
       const expired=g.tv_client!==null&&(g.tv_seen_at??0)<now()-8000;
+      const releaseIdleLease=expired&&['intro','lobby','results','paused','technical-pause'].includes(g.state.phase);
       const active=!['intro','lobby','question-ready','results','paused','technical-pause'].includes(g.state.phase);
       if(active&&(expired||!presences.some(p=>p.role==='tv'&&!p.preview&&p.seen_at>now()-8000))){g.state=applyCommand(g.state,{type:'scene',phase:'technical-pause'},system,g.scenario,now());g.state.events.at(-1)!.text='Телевизор потерял связь. Откройте эфир и продолжите шоу.';}
       else g.state=applyCommand(g.state,{type:'tick'},system,g.scenario,now());
-      if(g.state.revision===revision)return g;
+      if(g.state.revision===revision&&!releaseIdleLease)return g;
       if(g.state.phase==='playing'){const problem=await mediaProblem(g,media);if(problem){g.state=applyCommand(g.state,{type:'scene',phase:'technical-pause'},system,g.scenario,now());g.state.revision=revision+1;g.state.events.at(-1)!.text=problem;}}
       const r=await commit(g,revision,session,{clearTV:expired,clearTVClient:g.tv_client??undefined});if(r.ok)return g;
     }
@@ -127,6 +130,33 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
       if(token.length<24||token.length>200)failure('AUTH_REQUIRED','Откройте свою ссылку доступа к игре.',401);
       const hash=await tokenHash(token);const session=await db.session(hash);if(!session||session.revoked||session.expires_at<=now()||session.game_id!=='live')failure('AUTH_REQUIRED','Срок ссылки закончился или доступ отозван.',401);
       if(!/^[a-zA-Z0-9_-]{8,100}$/.test(clientId)&&!path.startsWith('/api/media/'))failure('INVALID_CLIENT','Не удалось определить устройство. Обновите страницу.');
+      if(path==='/api/events'&&method==='GET'){
+        if(!options.subscribe)failure('EVENTS_UNAVAILABLE','Мгновенные обновления недоступны. Игра продолжит обновляться автоматически.',501);
+        if(!await db.rate('events:'+session.actor.id,30,60000))failure('RATE_LIMIT','Слишком много переподключений. Подождите минуту.',429);
+        let pending:RevisionSignal|undefined;
+        let deliver:(event:RevisionSignal)=>void=event=>{pending=event;};
+        const unsubscribe=await options.subscribe(event=>deliver(event));
+        let initial:CloudGame;
+        try{initial=await db.load();}catch(error){unsubscribe();throw error;}
+        let finish=()=>{};
+        const encoder=new TextEncoder();
+        const stream=new ReadableStream<Uint8Array>({
+          start(controller){
+            let closed=false;let heartbeat:ReturnType<typeof setInterval>|undefined;
+            finish=()=>{if(closed)return;closed=true;clearInterval(heartbeat);unsubscribe();req.signal.removeEventListener('abort',finish);try{controller.close();}catch{}};
+            const write=(text:string)=>{if(closed)return;if((controller.desiredSize??0)<-4){finish();return;}try{controller.enqueue(encoder.encode(text));}catch{finish();}};
+            deliver=event=>{'reconnect'in event?finish():write('event: state\ndata: '+JSON.stringify({revision:event.revision})+'\n\n');};
+            req.signal.addEventListener('abort',finish,{once:true});
+            if(req.signal.aborted){finish();return;}
+            if(pending&&'reconnect'in pending){finish();return;}
+            const initialRevision=pending&&'revision'in pending?Math.max(initial.revision,pending.revision):initial.revision;
+            write('retry: 500\n\nevent: state\ndata: '+JSON.stringify({revision:initialRevision})+'\n\n');
+            heartbeat=setInterval(()=>{void(async()=>{try{const current=await db.session(hash);if(!current||current.revoked||current.game_id!=='live'||current.expires_at<=now()){finish();return;}write(': heartbeat\n\n');}catch{finish();}})();},15000);
+          },
+          cancel(){finish();},
+        });
+        return new Response(stream,{headers:{...headers,'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'}});
+      }
       if(path==='/api/disconnect'&&method==='POST'){
         await db.disconnect(clientId,session.actor.id);
         for(let i=0;i<8;i++){const game=await db.load();if(game.tv_client!==clientId||game.tv_actor!==session.actor.id)return json({ok:true});const revision=game.revision;
@@ -136,7 +166,8 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
         }failure('CONFLICT','Не удалось обновить подключение. Повторите попытку.',409);
       }
       if(clientId)await db.touch(clientId,session.actor,preview);
-      const [presence,media]=await Promise.all([db.presence(),db.media()]);let g=await advance(session,presence,media);let actor=actorFor(session,g);
+      const mediaDetails=session.actor.role==='admin'&&((path==='/api/admin/media'||path==='/api/admin/media-trash')&&method==='GET'||path.startsWith('/api/admin/media/')&&['PATCH','DELETE','POST'].includes(method));
+      const [presence,media]=await Promise.all([db.presence(),db.media(mediaDetails)]);let g=await advance(session,presence,media);let actor=actorFor(session,g);
       const view=()=>project(g,session,presence,media);const admin=()=>{if(actor.role!=='admin')failure('FORBIDDEN','Требуется доступ организатора.',403);};
       if(path==='/api/session'&&method==='GET')return json({actor,gameId:'live',expiresAt:session.expires_at});
       if(path==='/api/view'&&method==='GET'){
@@ -149,7 +180,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
       if(path.startsWith('/api/media/')&&method==='GET'){
         const item=media.find(m=>m.id===decodeURIComponent(path.split('/').at(-1)!)&&!m.deleted_at);if(!item)failure('NOT_FOUND','Файл не найден.',404);if(item.record.kind==='audio'&&!staff(actor)&&actor.role!=='tv')failure('FORBIDDEN','Аудио доступно телевизору и ведущим.',403);
         let target:string;if('storagePath'in item.source)target=await db.signedURL(item.source.storagePath);else{if(options.enableDeezer!==true)failure('REQUIRES_APPROVED_PROVIDER','Этот источник требует одобренного подключения. Загрузите собственную запись.',409);const id=item.source.trackId;if(!Number.isSafeInteger(id)||id<=0)failure('INVALID_MEDIA','Неверный источник аудио.');let cached=cache.get(id);if(!cached||cached.until<now()){const response=await fetcher('https://api.deezer.com/track/'+id,{signal:AbortSignal.timeout(10000)});if(!response.ok)failure('MEDIA_UNAVAILABLE','Источник музыки временно недоступен. Повторите попытку.',502);const data=await response.json();const parsed=new URL(data.preview||'https://invalid.local');if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('.dzcdn.net'))failure('MEDIA_UNAVAILABLE','У записи нет доступного фрагмента.',502);cached={url:parsed.href,until:now()+240000};cache.set(id,cached);}target=cached.url;}
-        const upstream=await fetcher(target,{headers:req.headers.has('Range')?{Range:req.headers.get('Range')!}:{},signal:AbortSignal.timeout(15000)});if(!upstream.ok)failure('MEDIA_UNAVAILABLE','Не удалось получить аудиофайл. Проверьте источник.',502);
+        const upstream=await fetcher(target,{headers:req.headers.has('Range')?{Range:req.headers.get('Range')!}:{},signal:AbortSignal.timeout(15000)});if(!upstream.ok&&upstream.status!==416)failure('MEDIA_UNAVAILABLE','Не удалось получить аудиофайл. Проверьте источник.',502);
         const out=new Headers(headers);for(const key of ['content-type','content-length','content-range','accept-ranges']){const value=upstream.headers.get(key);if(value)out.set(key,value);}out.set('Content-Type',item.record.mime);return new Response(upstream.body,{status:upstream.status,headers:out});
       }
       if(path==='/api/command'&&method==='POST'){
@@ -183,7 +214,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
             else if(previous.phase==='answering')previous.deadline=now()+previous.settings.answerSeconds*1000;
             previous.events=[...previous.events.slice(-159),{id:randomId(),at:now(),type:'undo',text:'Ведущий отменил последнее действие.'}];g.state=previous;
           }else{if(command.type==='reset')addBackup(g,now());g.state=applyCommand(before,command,actor,g.scenario,now());if(command.type==='reset')g.undo=[];else if(undoable.has(command.type)&&g.state.revision!==revision)g.undo=[...g.undo.slice(-99),{state:before,commandType:command.type}];}
-          const r=await commit(g,revision,session,{eventId:packet.id,result:{ok:true,actor:{id:actor.id,role:actor.role,name:actor.name},command,event:g.state.events.at(-1)}});if(r.ok)return json({ok:true,...(r.duplicate?{duplicate:true}:{}),view:view()});
+          const r=await commit(g,revision,session,{eventId:packet.id,clearTV:command.type==='reset',result:{ok:true,actor:{id:actor.id,role:actor.role,name:actor.name},command,event:g.state.events.at(-1)}});if(r.ok)return json({ok:true,...(r.duplicate?{duplicate:true}:{}),view:view()});
         }
         return json({ok:false,code:'CONFLICT',error:'Игра обновляется на другом устройстве. Повторите действие.',view:view()});
       }
@@ -226,7 +257,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
             else if(path==='/api/admin/restore'){const b=g.backups.find(b=>b.id===body.id);if(!b)failure('NOT_FOUND','Копия не найдена.',404);restore(g,b.state,b.scenario,now());}
             else if(path==='/api/admin/snapshot'){const parsed=validateSnapshot(body.snapshot??body);restore(g,parsed.state,parsed.scenario,now());}
             else{revokeActor=String(body.memberId||'');if(!g.state.teams.some(t=>t.members.some(m=>m.id===revokeActor)))failure('NOT_FOUND','Участник не найден.',404);for(const t of g.state.teams){t.members=t.members.filter(m=>m.id!==revokeActor);if(t.captainId===revokeActor){t.captainId=null;t.ready=false;}}g.state.revision++;output={ok:true};}
-            const r=await commit(g,revision,session,{eventId:randomId(),revokeActor,result:{ok:true,actor,command:{type:path.split('/').at(-1)},event:{at:now(),text:'Организатор обновил данные игры'}}});if(r.ok)return json(output??view());
+            const r=await commit(g,revision,session,{eventId:randomId(),revokeActor,clearTV:path==='/api/admin/restore'||path==='/api/admin/snapshot',result:{ok:true,actor,command:{type:path.split('/').at(-1)},event:{at:now(),text:'Организатор обновил данные игры'}}});if(r.ok)return json(output??view());
           }
           failure('CONFLICT','Игра обновляется на другом устройстве. Повторите действие.',409);
         }

@@ -29,6 +29,8 @@ jobs:
         run: npm ci
       - name: Verify game engine and server
         run: npm test
+      - name: Verify cloud object storage protocol
+        run: npx tsx tests/neon-storage.check.ts
       - name: Build application
         run: npm run build
       - name: Install browser for show verification

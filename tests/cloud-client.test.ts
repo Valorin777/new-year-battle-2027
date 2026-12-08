@@ -6,6 +6,7 @@ import type { Actor, GameView, ServerHealth } from '../shared/model';
 vi.mock('../app/lib/backend', () => ({
   apiUrl: (server: string, path: string) => server + path,
   getLiveConfig: () => ({}),
+  isNeonServer: () => false,
 }));
 import { CloudShowClient } from '../app/lib/cloud-client';
 
