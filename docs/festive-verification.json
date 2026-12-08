@@ -1,0 +1,15 @@
+{
+  "checkedAt": "2026-12-08T09:20:36.112Z",
+  "scope": "Three festive design studies, not the complete game",
+  "assertions": 46,
+  "results": [
+    "tangerine: three scenes, phone capture/reset/ability and keyboard focus",
+    "disco: three scenes, phone capture/reset/ability and keyboard focus",
+    "evergreen: three scenes, phone capture/reset/ability and keyboard focus"
+  ],
+  "browsers": [
+    "Chromium",
+    "WebKit"
+  ],
+  "errors": []
+}
