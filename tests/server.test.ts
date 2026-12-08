@@ -88,6 +88,18 @@ async function boot(customScenario = scenario(), tickMs = 100000) {
 }
 
 describe('authoritative local server', () => {
+  it('accepts stale pause over REST and Socket.IO while retaining resume, score and role guards', async () => {
+    const f = await boot(); await f.join('polar'); const spectator = await f.join('polar', false); await f.readyQuestion();
+    const revision = (await f.view()).revision;
+    expect((await f.command(spectator, { type: 'reaction', reaction: 'applause' })).ok).toBe(true);
+    expect((await f.view()).revision).toBe(revision + 1);
+    const paused = await f.command(f.host, { type: 'pause' }, { expectedRevision: revision }); expect(paused.ok).toBe(true); expect(paused.view?.phase).toBe('paused');
+    const stoppedRevision = (await f.view()).revision; const hostSocket = await f.socket(f.host2);
+    const repeated = await f.command(f.host2, { type: 'pause' }, { socket: hostSocket, expectedRevision: revision }); expect(repeated.ok).toBe(true); expect(repeated.view?.phase).toBe('paused'); expect((await f.view()).revision).toBe(stoppedRevision);
+    expect((await f.command(f.host, { type: 'resume' }, { expectedRevision: revision })).code).toBe('CONFLICT');
+    expect((await f.command(f.host2, { type: 'adjustScore', teamId: 'polar', delta: 5 }, { socket: hostSocket, expectedRevision: revision })).code).toBe('CONFLICT'); expect((await f.view()).teams[0].score).toBe(0);
+    expect((await f.command(spectator, { type: 'pause' }, { expectedRevision: revision })).code).toBe('FORBIDDEN');
+  });
   it('protects role boundaries, secrets and captain-owned hints', async () => {
     const f = await boot(); const captain = await f.join('polar'); const spectator = await f.join('polar', false); const other = await f.join('citrus');
     expect((await f.api('GET', '/api/admin/scenario')).status).toBe(401);

@@ -153,7 +153,7 @@ export function createShowServer(options: Options = {}) {
     if (!rate || Date.now() - rate.started > 1000) commandRates.set(rateKey, { started: Date.now(), count: 1 });
     else if (++rate.count > (trusted(actor.role) || actor.role === 'tv' ? 60 : 20)) return { ok: false, code: 'RATE_LIMIT', error: 'Слишком много действий. Подождите секунду.' };
     if (packet.command.type === 'tick') return { ok: false, code: 'FORBIDDEN', error: 'Таймером управляет сервер.' };
-    if (packet.expectedRevision !== undefined && packet.expectedRevision !== game.state.revision && !['buzz', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready'].includes(packet.command.type)) return { ok: false, code: 'CONFLICT', error: 'Состояние уже изменил другой ведущий. Экран обновлён — повторите действие.', view: getView(session) };
+    if (packet.expectedRevision !== undefined && packet.expectedRevision !== game.state.revision && !['buzz', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready', 'pause'].includes(packet.command.type)) return { ok: false, code: 'CONFLICT', error: 'Состояние уже изменил другой ведущий. Экран обновлён — повторите действие.', view: getView(session) };
     if (['audioClaim','audioReady','audioEnded'].includes(packet.command.type)) {
       if (actor.role !== 'tv' || !socket || socket.data.preview) return { ok: false, code: 'FORBIDDEN', error: 'Аудио подтверждает только подключённый эфирный телевизор.' };
       if (!packet.command.cueId || packet.command.cueId !== game.state.audioCueId) return { ok: false, code: 'STALE_CUE', error: 'Подтверждение относится к другому аудиофрагменту.', view: getView(session) };

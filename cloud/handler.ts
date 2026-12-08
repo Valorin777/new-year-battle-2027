@@ -35,7 +35,7 @@ export type RevisionSubscribe = (listener: (event: RevisionSignal) => void) => P
 export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; now?: () => number; fetcher?: typeof fetch; subscribe?: RevisionSubscribe }
 const staff = (a: Actor) => a.role === 'admin' || a.role === 'host';
 const undoable = new Set(['buzz','answer','adjustScore','hint','next','skip','replay','ability','special','scene','setTeam','assignCaptain','finale','start']);
-const noRevision = new Set(['buzz','reaction','audioClaim','audioReady','audioEnded','ready']);
+const noRevision = new Set(['buzz','reaction','audioClaim','audioReady','audioEnded','ready','pause']);
 const editable = (s: GameState) => ['intro','lobby','paused','technical-pause','break','results'].includes(s.phase);
 export async function tokenHash(token: string): Promise<string> { return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))].map(n=>n.toString(16).padStart(2,'0')).join(''); }
 function newToken() { return [...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join(''); }

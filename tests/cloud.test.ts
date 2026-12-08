@@ -31,6 +31,18 @@ async function fixture(options:Partial<CloudOptions>={}){const db=new MemoryData
   return{db,tokens,api,response,command,join,handler};}
 
 describe('cloud HTTP game protocol',()=>{
+  it('accepts stale pause after a reaction, keeps a repeated pause stopped and preserves other revision and role checks',async()=>{
+    const f=await fixture();await f.join('polar');const spectator=await f.join('polar');expect(spectator.actor.role).toBe('spectator');
+    Object.assign(f.db.game.state,{phase:'rules',deadline:f.db.clock+10000});f.db.game.state.settings.autopilot=true;
+    const revision=f.db.game.revision;
+    expect((await f.command({type:'reaction',reaction:'applause'},spectator.token,'test-spectator')).data.ok).toBe(true);expect(f.db.game.revision).toBe(revision+1);
+    const paused=await f.command({type:'pause'},f.tokens.host,'test-host',crypto.randomUUID(),revision);expect(paused.data.ok).toBe(true);expect(paused.data.view.phase).toBe('paused');expect(paused.data.view.settings.autopilot).toBe(false);
+    const stoppedRevision=f.db.game.revision;
+    const repeated=await f.command({type:'pause'},f.tokens.admin,'test-admin',crypto.randomUUID(),revision);expect(repeated.data.ok).toBe(true);expect(repeated.data.view.phase).toBe('paused');expect(f.db.game.revision).toBe(stoppedRevision);
+    expect((await f.command({type:'resume'},f.tokens.host,'test-host',crypto.randomUUID(),revision)).data.code).toBe('CONFLICT');
+    expect((await f.command({type:'adjustScore',teamId:'polar',delta:5},f.tokens.host,'test-host',crypto.randomUUID(),revision)).data.code).toBe('CONFLICT');expect(f.db.game.state.teams[0].score).toBe(0);
+    expect((await f.command({type:'pause'},spectator.token,'test-spectator',crypto.randomUUID(),revision)).data.code).toBe('FORBIDDEN');
+  });
   it('restarts after an old TV lease without pausing rules and still protects a lost primary TV during audio',async()=>{
     const f=await fixture();const snapshot=(await f.api('/api/admin/snapshot')).data;
     Object.assign(f.db.game,{tv_client:'old-tv-client',tv_actor:'tv-actor',tv_seen_at:f.db.clock-1000});
