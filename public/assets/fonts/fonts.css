@@ -1,0 +1,4 @@
+@font-face{font-family:Geologica;font-style:normal;font-weight:300 800;font-display:swap;src:url('./geologica-cyrillic.woff2') format('woff2');unicode-range:U+0400-052F,U+1C80-1C8F,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:Geologica;font-style:normal;font-weight:300 800;font-display:swap;src:url('./geologica-latin.woff2') format('woff2');unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Unbounded;font-style:normal;font-weight:400 900;font-display:swap;src:url('./unbounded-cyrillic.woff2') format('woff2');unicode-range:U+0400-052F,U+1C80-1C8F,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:Unbounded;font-style:normal;font-weight:400 900;font-display:swap;src:url('./unbounded-latin.woff2') format('woff2');unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF}

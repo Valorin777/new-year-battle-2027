@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8eef0">
+  <title>Полярный сигнал — NEW YEAR BATTLE 2027</title>
+  <script>
+    (() => {
+      const query = new URLSearchParams(location.search);
+      const root = document.documentElement;
+      root.classList.toggle('embedded', parent !== window);
+      root.classList.toggle('reduced-motion', query.get('motion') === 'reduced');
+      root.dataset.surface = ['tv','phone','host'].includes(query.get('surface')) ? query.get('surface') : 'tv';
+    })();
+  </script>
+  <style>
+    /* Concept C: broadcast identity built from a polar signal and a typographic year.
+       Palette: ice #e8eef0, paper #f4f7f8, steel #b8c5cb, ink #142026, signal #f34724.
+       Geologica carries operational text; Unbounded gives the year its own silhouette.
+       Hero: a single expressive mark, restrained broadcast typography around it.
+       This is a local design study. Scores and connection states are sample content. */
+    @font-face { font-family: Geologica; src: url('../assets/fonts/geologica-cyrillic.woff2') format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0400-052F,U+2DE0-2DFF,U+A640-A69F; }
+    @font-face { font-family: Geologica; src: url('../assets/fonts/geologica-latin.woff2') format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0000-024F,U+1E00-1EFF; }
+    @font-face { font-family: Unbounded; src: url('../assets/fonts/unbounded-cyrillic.woff2') format('woff2'); font-weight: 400 900; font-display: swap; unicode-range: U+0400-052F,U+2DE0-2DFF,U+A640-A69F; }
+    @font-face { font-family: Unbounded; src: url('../assets/fonts/unbounded-latin.woff2') format('woff2'); font-weight: 400 900; font-display: swap; unicode-range: U+0000-024F,U+1E00-1EFF; }
+    :root { color-scheme: light; --ice:#e8eef0; --paper:#f4f7f8; --steel:#b8c5cb; --ink:#142026; --muted:#52636c; --signal:#f34724; --line:rgba(20,32,38,.22); --display:Unbounded,Arial,sans-serif; --body:Geologica,Arial,sans-serif; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; min-height:100%; }
+    body { font-family:var(--body); background:#d8e1e5; color:var(--ink); }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    button:focus-visible { outline:3px solid var(--signal); outline-offset:4px; }
+    button:disabled { cursor:default; }
+    [hidden] { display:none !important; }
+    .surface { min-height:100svh; display:grid; place-items:center; padding:0; }
+    .tv-wrap { width:100%; }
+    .stage { position:relative; isolation:isolate; overflow:hidden; width:100%; aspect-ratio:16/9; container-type:inline-size; background:var(--ice); }
+    .stage::before { content:""; position:absolute; inset:0; pointer-events:none; z-index:-1; background:radial-gradient(ellipse at 70% 35%,#fff 0%,transparent 55%),repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),rgba(40,70,80,.035) 12.5%); }
+    .stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:20; box-shadow:inset 0 0 9cqw rgba(111,138,151,.1); }
+    .tv-head { position:absolute; z-index:4; inset:0 3.8cqw auto; height:8cqw; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:1.05cqw; }
+    .brand-symbol { width:2.7cqw; height:2.7cqw; fill:var(--signal); flex:none; }
+    .brand-name { font-family:var(--display); font-size:1.05cqw; font-weight:700; line-height:1.15; letter-spacing:-.045em; }
+    .brand-name span { display:block; }
+    .head-note { font-size:1.05cqw; font-weight:450; }
+    .head-note b { font-weight:650; }
+    .scene { position:absolute; inset:8cqw 0 0; }
+    .year { position:absolute; top:7.3cqw; left:3.1cqw; font-family:var(--display); font-size:22.6cqw; font-weight:800; letter-spacing:-.11em; line-height:1; z-index:2; }
+    .year span { display:inline-block; }
+    .year .year-first { color:var(--ink); }
+    .year .year-last { color:transparent; -webkit-text-stroke:.13cqw var(--ink); }
+    .year-cut { position:absolute; left:0; right:0; height:.5cqw; top:25.5cqw; background:var(--ice); transform:rotate(-5deg); z-index:3; }
+    .signal-mark { position:absolute; width:33cqw; height:33cqw; left:46.5cqw; top:2cqw; z-index:1; }
+    .signal-mark svg { width:100%; height:100%; fill:var(--signal); filter:drop-shadow(.3cqw .65cqw 0 rgba(198,53,26,.1)); }
+    .orbit { position:absolute; width:54cqw; height:54cqw; border:1px solid rgba(20,32,38,.13); border-radius:50%; top:-8cqw; left:37cqw; z-index:0; }
+    .orbit::before,.orbit::after { content:""; position:absolute; inset:7.5cqw; border:1px solid rgba(20,32,38,.12); border-radius:50%; }
+    .orbit::after { inset:-4cqw; }
+    .orbit-line { position:absolute; width:70cqw; height:1px; background:rgba(20,32,38,.14); top:17cqw; left:28cqw; transform:rotate(-34deg); }
+    .tiny-cross { position:absolute; top:6cqw; right:8.7cqw; font-size:2cqw; font-weight:200; }
+    .intro-copy { position:absolute; left:4cqw; bottom:6cqw; z-index:5; }
+    .intro-copy h1 { margin:0; font-size:2.65cqw; line-height:1.08; font-weight:560; letter-spacing:-.055em; }
+    .intro-copy p { margin:1cqw 0 0; font-size:1.15cqw; color:var(--muted); }
+    .intro-right { position:absolute; bottom:6.25cqw; right:4cqw; text-align:right; font-size:1.2cqw; line-height:1.7; z-index:5; }
+    .intro-right strong { display:block; font-size:1.9cqw; line-height:1.25; font-weight:600; letter-spacing:-.045em; }
+    .bottom-folio { position:absolute; bottom:2.1cqw; left:4cqw; right:4cqw; display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:1cqw; font-size:.85cqw; color:var(--muted); z-index:5; }
+    .intro-scene.is-entering .year { animation:year-enter 800ms cubic-bezier(.16,1,.3,1) both; }
+    .intro-scene.is-entering .signal-mark { animation:signal-enter 1000ms cubic-bezier(.16,1,.3,1) both; }
+    .intro-scene.is-entering .intro-copy { animation:copy-enter 650ms 220ms both; }
+    @keyframes year-enter { from{transform:translateY(12%);clip-path:inset(100% 0 0)} to{transform:translateY(0);clip-path:inset(0)} }
+    @keyframes signal-enter { from{transform:rotate(-35deg) scale(.5);opacity:0} to{transform:rotate(0) scale(1);opacity:1} }
+    @keyframes copy-enter { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+    .round-scene { padding:3cqw 4cqw 0; }
+    .round-meta { display:flex; align-items:center; justify-content:space-between; font-size:1.15cqw; }
+    .round-meta strong { font-weight:550; }
+    .round-number { color:var(--muted); }
+    .round-heading { position:absolute; top:7.1cqw; left:4cqw; margin:0; font-size:5.7cqw; font-weight:570; line-height:1.02; letter-spacing:-.07em; max-width:49cqw; z-index:4; }
+    .round-heading span { display:block; }
+    .round-hint { position:absolute; top:20.9cqw; left:4.3cqw; font-size:1.2cqw; color:var(--muted); }
+    .round-points { position:absolute; top:7.7cqw; right:4cqw; width:18cqw; height:18cqw; border:1px solid var(--line); border-radius:50%; display:grid; align-content:center; text-align:center; }
+    .round-points .points-number { font-family:var(--display); font-size:8cqw; font-weight:650; line-height:1; letter-spacing:-.09em; }
+    .round-points .points-label { font-size:1.1cqw; margin-top:.4cqw; }
+    .round-points::before,.round-points::after { content:""; position:absolute; width:1.6cqw; height:1px; background:var(--ink); top:50%; }
+    .round-points::before { left:-.8cqw; }.round-points::after { right:-.8cqw; }
+    .wave { position:absolute; top:27.5cqw; left:4cqw; right:4cqw; height:6.1cqw; display:flex; align-items:center; justify-content:center; gap:.39cqw; padding:0 .5cqw; border-top:1px solid var(--line); border-bottom:1px solid var(--line); overflow:hidden; }
+    .wave::before { content:""; position:absolute; width:1px; height:100%; background:var(--signal); left:50%; z-index:3; }
+    .wave i { display:block; height:var(--h); width:.42cqw; max-height:4.5cqw; min-height:.15cqw; background:var(--ink); transform-origin:center; }
+    .wave i:nth-child(3n) { background:var(--signal); }
+    .wave.is-playing i { animation:wave 480ms calc(var(--i) * -19ms) ease-in-out infinite alternate; }
+    @keyframes wave { 0% { transform:scaleY(.28); } 100% { transform:scaleY(1); } }
+    .hint-ruler { position:absolute; top:34.8cqw; left:4cqw; right:4cqw; display:flex; justify-content:space-between; align-items:center; font-size:1cqw; color:var(--muted); }
+    .hint-ruler strong { color:var(--ink); font-size:1.2cqw; font-weight:550; }
+    .hint-stops { display:flex; gap:2.5cqw; }
+    .hint-stops span.active { color:var(--signal); font-weight:650; }
+    .scores { position:absolute; bottom:3.1cqw; left:4cqw; right:4cqw; border-top:1px solid var(--ink); display:grid; grid-template-columns:repeat(3,1fr); }
+    .team { display:flex; align-items:center; gap:1cqw; padding:1.25cqw 1.8cqw 0; border-right:1px solid var(--line); }
+    .team:first-child { padding-left:0; }.team:last-child { padding-right:0; border:0; }
+    .team-emblem { width:2.6cqw; height:2.6cqw; display:grid; place-items:center; font-size:1.75cqw; font-weight:300; }
+    .team-emblem svg { width:2.5cqw; height:2.5cqw; }
+    .team-name { font-size:1.18cqw; font-weight:500; }
+    .team small { display:block; font-size:.85cqw; color:var(--muted); margin-top:.2cqw; }
+    .team-score { font-family:var(--display); font-size:2.25cqw; font-weight:550; letter-spacing:-.075em; margin-left:auto; }
+    .team.is-winner { color:var(--signal); }
+    .round-scene.is-entering .round-heading { animation:round-enter 650ms cubic-bezier(.16,1,.3,1) both; }
+    @keyframes round-enter { from{clip-path:inset(0 100% 0 0);transform:translateX(-1cqw)} to{clip-path:inset(0);transform:translateX(0)} }
+    .winner-scene { display:grid; place-items:center; }
+    .winner-rays { position:absolute; width:54cqw; height:54cqw; left:23cqw; top:-7cqw; opacity:.12; }
+    .winner-rays svg { width:100%; height:100%; fill:var(--signal); }
+    .winner-content { position:relative; z-index:3; text-align:center; margin-top:-1cqw; }
+    .winner-kicker { font-size:1.4cqw; margin-bottom:2cqw; }
+    .winner-content h2 { font-family:var(--display); font-size:7.6cqw; letter-spacing:-.085em; line-height:1; font-weight:650; margin:0; }
+    .winner-score { font-family:var(--display); font-size:10cqw; font-weight:550; letter-spacing:-.1em; margin-top:1.8cqw; line-height:1; color:var(--signal); }
+    .winner-score span { font-family:var(--body); font-size:1.35cqw; color:var(--ink); letter-spacing:0; font-weight:450; }
+    .winner-caption { font-size:1.2cqw; margin-top:1.3cqw; color:var(--muted); }
+    .winner-scene.is-entering .winner-content h2 { animation:year-enter 700ms cubic-bezier(.16,1,.3,1) both; }
+    .winner-scene.is-entering .winner-score { animation:copy-enter 700ms 220ms both; }
+    .demo-tools { min-height:45px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 18px; background:#d8e1e5; color:var(--muted); font-size:12px; }
+    .demo-tools .tool-buttons { display:flex; gap:5px; }
+    .demo-tools button { background:transparent; color:var(--ink); border:1px solid #9cacb5; border-radius:3px; padding:6px 11px; font-size:12px; }
+    .demo-tools button[aria-pressed=true] { border-color:var(--ink); background:var(--ink); color:var(--paper); }
+    .demo-tools .demo-note { max-width:55%; }
+
+    /* A phone is a purpose-built controller, held quietly within the presentation canvas. */
+    .phone-surface { min-height:100svh; padding:18px; background:var(--ice); position:relative; overflow:hidden; }
+    .phone-surface::before { content:"27"; position:absolute; font-family:var(--display); font-size:70vw; letter-spacing:-.12em; font-weight:750; line-height:1; color:#d5e0e5; left:3%; top:-4%; pointer-events:none; }
+    .phone-shell { width:326px; max-width:100%; min-height:660px; background:var(--paper); border:6px solid #172228; border-radius:43px; padding:24px 20px 19px; box-shadow:0 27px 60px -30px rgba(20,32,38,.5),inset 0 0 0 1px #fff; position:relative; isolation:isolate; display:flex; flex-direction:column; }
+    .phone-shell::before { content:""; position:absolute; top:8px; width:75px; height:15px; border-radius:20px; background:#172228; left:50%; transform:translateX(-50%); }
+    .phone-top { display:flex; justify-content:space-between; font-size:11px; padding:5px 2px 20px; }
+    .phone-identity { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:15px 0; }
+    .phone-identity b { font-size:20px; font-weight:580; letter-spacing:-.05em; }
+    .phone-identity small { display:block; font-size:11px; margin-top:4px; color:var(--muted); }
+    .phone-score { font-family:var(--display); font-size:35px; letter-spacing:-.08em; font-weight:550; }
+    .phone-round { font-size:12px; line-height:1.6; margin:22px 0 10px; }
+    .phone-round span { display:block; color:var(--muted); font-size:11px; }
+    .phone-status { margin:14px 0 13px; font-size:22px; font-weight:520; line-height:1.14; letter-spacing:-.055em; min-height:50px; }
+    .buzzer-area { position:relative; display:grid; place-items:center; width:100%; min-height:231px; }
+    .buzzer-area::before,.buzzer-area::after { content:""; position:absolute; width:228px; height:228px; border:1px solid #b7c5cc; border-radius:50%; pointer-events:none; }
+    .buzzer-area::after { width:204px; height:204px; border-color:#97a9b3; }
+    .buzzer { position:relative; width:181px; height:181px; border-radius:50%; border:1px solid #f99b85; background:radial-gradient(ellipse at 35% 20%,#ff8162 0,#f54b29 43%,#da3216 77%,#b82510 100%); box-shadow:0 7px 0 #9c2a15,0 10px 0 3px #dce5e9,0 15px 23px -6px #7f8b91,inset 0 2px 3px #ffa78f,inset 0 -7px 9px rgba(114,29,8,.35); color:#fff; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:transform 150ms ease,box-shadow 150ms ease; }
+    .buzzer svg { display:block; width:54px; height:54px; margin:auto; fill:currentColor; }
+    .buzzer span { font-size:13px; display:block; font-weight:500; margin-top:9px; }
+    .buzzer:active,.buzzer.is-captured { transform:translateY(5px); box-shadow:0 2px 0 #9c2a15,0 5px 0 3px #dce5e9,0 9px 16px -6px #7f8b91,inset 0 2px 3px #ffa78f,inset 0 -3px 7px rgba(114,29,8,.35); }
+    .phone-caption { text-align:center; font-size:11px; line-height:1.5; color:var(--muted); min-height:35px; margin:12px 0; }
+    .phone-power { border-top:1px solid var(--line); margin-top:auto; padding-top:13px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .power-button { border:1px solid #b6c3ca; border-radius:4px; padding:12px 6px; background:transparent; font-size:11px; color:var(--ink); display:flex; justify-content:center; gap:6px; align-items:center; }
+    .power-button .power-icon { font-size:16px; }
+    .phone-home { width:91px; height:4px; background:var(--ink); border-radius:4px; margin:20px auto -6px; }
+    .phone-reset { margin-top:15px; border:0; background:none; color:var(--muted); text-decoration:underline; text-underline-offset:3px; font-size:11px; }
+    .phone-demo-note { font-size:11px; color:var(--muted); text-align:center; max-width:300px; margin:13px auto 0; line-height:1.5; position:relative; }
+    .phone-column { position:absolute; width:326px; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--phone-scale,1)); transform-origin:center; }
+    .phone-power { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .power-button { flex-direction:column; gap:5px; font-size:10px; min-height:59px; padding:9px 3px; }
+
+    /* Production controls use the same signal color at a denser, operational scale. */
+    .host-surface { min-height:100svh; display:block; background:#e2e9ec; }
+    .host-app { min-height:100svh; display:grid; grid-template-columns:176px 1fr; }
+    .host-sidebar { border-right:1px solid #b8c5cb; padding:24px 17px; display:flex; flex-direction:column; gap:29px; }
+    .host-brand { display:flex; align-items:center; gap:9px; }
+    .host-brand svg { width:28px; height:28px; fill:var(--signal); }
+    .host-brand b { font-family:var(--display); font-size:11px; line-height:1.2; letter-spacing:-.05em; }
+    .host-nav { display:grid; gap:6px; }
+    .host-nav button { border:0; background:transparent; color:#53646e; font-size:13px; text-align:left; padding:10px 9px; border-radius:3px; }
+    .host-nav button.active { background:var(--ink); color:#fff; }
+    .host-nav .nav-hint { padding:12px 9px; font-size:11px; color:var(--muted); line-height:1.55; }
+    .host-side-note { font-size:11px; color:var(--muted); line-height:1.6; margin-top:auto; }
+    .host-main { padding:22px 27px; min-width:0; }
+    .host-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:19px; border-bottom:1px solid #b8c5cb; }
+    .host-header h1 { font-size:25px; letter-spacing:-.05em; font-weight:570; margin:0; }
+    .host-header p { font-size:12px; color:var(--muted); margin:5px 0 0; }
+    .host-header .host-design-label { font-size:11px; background:#f3f6f7; border:1px solid #c0cbd1; padding:8px 11px; }
+    .host-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(210px,.85fr); gap:22px; margin-top:22px; }
+    .host-section-title { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:550; margin:0 0 10px; }
+    .host-section-title small { font-size:11px; color:var(--muted); font-weight:400; }
+    .preview-window { aspect-ratio:16/9; position:relative; background:var(--paper); border:1px solid #b6c3ca; display:flex; align-items:center; justify-content:space-between; padding:25px; overflow:hidden; }
+    .preview-window::after { content:""; position:absolute; height:180%; width:70%; border:1px solid #c5d0d5; border-radius:50%; right:-15%; top:-40%; }
+    .preview-window h2 { font-size:clamp(22px,3.8vw,60px); line-height:1; letter-spacing:-.075em; font-weight:600; margin:0; z-index:1; }
+    .preview-window strong { font-family:var(--display); font-size:clamp(48px,8vw,110px); font-weight:650; letter-spacing:-.12em; color:var(--signal); z-index:1; }
+    .preview-caption { position:absolute; bottom:12px; left:25px; font-size:9px; color:var(--muted); }
+    .question-strip { background:#f3f7f8; border:1px solid #b9c7ce; padding:15px; margin-top:13px; display:flex; justify-content:space-between; align-items:center; gap:15px; }
+    .question-strip small { display:block; font-size:10px; color:var(--muted); margin-bottom:6px; }
+    .question-strip strong { font-size:16px; font-weight:550; letter-spacing:-.03em; }
+    .question-strip .duration { font-family:var(--display); font-size:23px; letter-spacing:-.07em; }
+    .host-controls { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:14px; }
+    .host-controls button { min-height:43px; border:1px solid #aebec6; border-radius:3px; background:#edf2f4; font-size:12px; color:var(--ink); }
+    .host-controls button.primary { background:var(--signal); color:#fff; border-color:var(--signal); font-weight:550; }
+    .host-controls button:disabled { opacity:.4; }
+    .host-controls button.is-active { box-shadow:inset 0 0 0 2px var(--signal); }
+    .host-team-list { border-top:1px solid #a9bac3; }
+    .host-team { display:grid; grid-template-columns:26px 1fr 40px; align-items:center; gap:9px; padding:17px 0; border-bottom:1px solid #b9c8cf; }
+    .host-team .host-team-emblem { font-size:24px; font-weight:200; }
+    .host-team-emblem svg { width:24px; height:24px; display:block; }
+    .script-line svg { width:22px; height:22px; }
+    .host-team b { font-size:13px; font-weight:550; }.host-team small { display:block; font-size:10px; margin-top:4px; color:var(--muted); }
+    .host-team .host-score { font-family:var(--display); font-size:24px; font-weight:550; letter-spacing:-.08em; text-align:right; }
+    .host-log { margin-top:25px; }
+    .host-log-list { border-top:1px solid #b8c6ce; padding-top:8px; display:grid; gap:11px; font-size:11px; line-height:1.4; max-height:135px; overflow:auto; }
+    .host-log-list span { display:block; color:var(--muted); font-size:10px; margin-top:3px; }
+    .host-bottom { border-top:1px solid #b4c3cb; margin-top:22px; padding-top:15px; display:flex; align-items:center; justify-content:space-between; gap:16px; font-size:11px; color:var(--muted); }
+    .host-toast { margin-top:12px; padding:11px 13px; border-left:3px solid var(--signal); background:#f4f7f8; font-size:12px; line-height:1.5; }
+    .host-session { display:none; margin-top:22px; }
+    .host-session h2 { font-size:28px; font-weight:550; letter-spacing:-.05em; }
+    .host-session p { max-width:580px; font-size:14px; line-height:1.7; color:var(--muted); }
+    .host-session .session-label { display:inline-block; border-bottom:2px solid var(--signal); color:var(--ink); padding-bottom:7px; font-size:16px; }
+    .host-surface[data-page=teams] .host-grid,.host-surface[data-page=script] .host-grid { display:none; }
+    .host-surface[data-page=teams] #teams-page,.host-surface[data-page=script] #script-page { display:block; }
+    .script-line { border-top:1px solid #b8c6ce; display:grid; grid-template-columns:34px 1fr 70px; padding:14px 0; gap:15px; font-size:13px; max-width:650px; }
+    .script-line small { color:var(--muted); }
+    .script-line.is-current { color:var(--signal); }
+    @media (max-width:760px) {
+      html:not(.embedded) .host-app { grid-template-columns:1fr; }
+      html:not(.embedded) .host-sidebar { padding:14px 17px; border-right:0; border-bottom:1px solid #b8c5cb; flex-direction:row; gap:20px; align-items:center; }
+      html:not(.embedded) .host-nav { display:flex; gap:4px; margin-left:auto; }
+      html:not(.embedded) .host-nav button { padding:8px; font-size:11px; }
+      html:not(.embedded) .host-side-note,html:not(.embedded) .nav-hint { display:none; }
+      html:not(.embedded) .host-main { padding:18px; }
+      html:not(.embedded) .host-grid { grid-template-columns:1fr; }
+      html:not(.embedded) .host-header .host-design-label { font-size:9px; padding:6px; }
+      html:not(.embedded) .host-header h1 { font-size:22px; }
+      html:not(.embedded) .preview-window h2 { font-size:7vw; }
+      html:not(.embedded) .preview-window strong { font-size:16vw; }
+      html:not(.embedded) .host-team-list { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+      html:not(.embedded) .host-team { grid-template-columns:1fr; gap:4px; padding:12px 0; }
+      html:not(.embedded) .host-team .host-team-emblem { display:none; }
+      html:not(.embedded) .host-team .host-score { text-align:left; }
+      html:not(.embedded) .host-team b { font-size:11px; }
+      html:not(.embedded) .host-bottom { align-items:flex-start; line-height:1.5; }
+    }
+    @media (max-width:480px) {
+      .demo-tools { align-items:flex-start; padding:10px; font-size:10px; }.demo-tools .demo-note { font-size:10px; }.demo-tools button { padding:6px 7px; font-size:10px; }.phone-surface { padding:10px; }.phone-shell { min-height:650px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+    .reduced-motion *,.reduced-motion *::before,.reduced-motion *::after { animation:none !important; transition:none !important; }
+    html[data-surface=phone],html[data-surface=phone] body { height:100%; overflow:hidden; }
+    html.embedded,html.embedded body { height:100%; min-height:0; overflow:hidden; }
+    html.embedded .demo-tools { display:none; }
+    html.embedded #tv-surface { height:100svh; min-height:0; }
+    html.embedded .tv-wrap { width:min(100vw,177.777778svh); }
+    html.embedded #host-surface { position:relative; height:100svh; min-height:0; overflow:hidden; }
+    html.embedded .host-app { width:1400px; height:900px; min-height:900px; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(var(--host-scale,1)); transform-origin:center; }
+    html.embedded .preview-window h2 { font-size:53px; }
+    html.embedded .preview-window strong { font-size:110px; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+    <symbol id="polar-symbol" viewBox="0 0 100 100"><path d="M43 0h14l4.8 33.3L88 12l10 10-21.3 26.2L100 43v14l-33.3 4.8L88 88 78 98 51.8 76.7 57 100H43l-4.8-33.3L12 88 2 78l21.3-26.2L0 57V43l33.3-4.8L12 12 22 2l26.2 21.3Z"/></symbol>
+    <symbol id="polar-large" viewBox="0 0 300 300"><path d="M133 0h34l7 104 78-74 24 24-74 78 98 1v34l-104 7 74 78-24 24-78-74-1 98h-34l-7-104-78 74-24-24 74-78-98-1v-34l104-7-74-78 24-24 78 74Z"/></symbol>
+    <symbol id="diamond" viewBox="0 0 40 40"><path d="m20 2 15 18-15 18L5 20Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 2v36M5 20h30" fill="none" stroke="currentColor" stroke-width="1"/></symbol>
+    <symbol id="citrus" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 4v32M4 20h32M8.7 8.7l22.6 22.6M8.7 31.3 31.3 8.7" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+    <symbol id="midnight" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 4a16 16 0 0 0 0 32Z" fill="currentColor"/><path d="M23 15h7m-3.5-3.5v7" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+  </defs></svg>
+
+  <main class="surface" id="tv-surface">
+    <div class="tv-wrap">
+      <div class="stage" aria-label="Пример телевизионного оформления «Полярный сигнал»">
+        <header class="tv-head"><div class="brand"><svg class="brand-symbol" aria-hidden="true"><use href="#polar-symbol"/></svg><div class="brand-name"><span>NEW YEAR</span><span>BATTLE</span></div></div><div class="head-note"><b>01 января 2027</b><span id="tv-header-detail">&nbsp; / &nbsp; Новогодний спецвыпуск</span></div></header>
+        <section class="scene intro-scene is-entering" data-scene="intro" aria-label="Заставка">
+          <div class="orbit" aria-hidden="true"></div><div class="orbit-line" aria-hidden="true"></div><span class="tiny-cross" aria-hidden="true">+</span>
+          <div class="signal-mark" aria-hidden="true"><svg><use href="#polar-large"/></svg></div>
+          <div class="year" aria-hidden="true"><span class="year-first">20</span><span class="year-last">27</span></div><div class="year-cut" aria-hidden="true"></div>
+          <div class="intro-copy"><h1>Встречаем год.<br>Ловим момент.</h1><p>Музыка, которую вы точно знаете.</p></div>
+          <div class="intro-right"><strong>Три команды.<br>Один сигнал.</strong><span>Время быть первыми.</span></div>
+          <footer class="bottom-folio"><span>Новогодний музыкальный баттл</span><span>Новая частота праздника</span></footer>
+        </section>
+        <section class="scene round-scene" data-scene="round" aria-label="Музыкальный раунд" hidden>
+          <div class="round-meta"><strong>Новогодняя классика</strong><span class="round-number">Раунд 1 / 5 &nbsp; · &nbsp; Задание 3 / 6</span></div>
+          <h1 class="round-heading"><span>Узнаёте</span><span>с первых нот?</span></h1><div class="round-hint">Назовите песню раньше других команд.</div>
+          <div class="round-points"><span class="points-number" id="tv-points">5</span><span class="points-label">баллов за ответ</span></div>
+          <div class="wave" id="tv-wave" aria-label="Декоративная волна дизайн-примера"></div>
+          <div class="hint-ruler"><strong id="tv-audio-status">Слушаем 0,5 секунды</strong><div class="hint-stops"><span class="active">0,5 с</span><span>1 с</span><span>2 с</span><span>4 с</span><span>8 с</span></div><span id="tv-buzzer-status">Можно отвечать</span></div>
+          <div class="scores"><div class="team" id="tv-polar"><span class="team-emblem"><svg aria-hidden="true"><use href="#diamond"/></svg></span><div class="team-name">Полярные<small id="tv-team-state">Готовы отвечать</small></div><strong class="team-score" id="tv-polar-score">24</strong></div><div class="team"><span class="team-emblem"><svg aria-hidden="true"><use href="#citrus"/></svg></span><div class="team-name">Мандарины<small>Готовы отвечать</small></div><strong class="team-score">21</strong></div><div class="team"><span class="team-emblem"><svg aria-hidden="true"><use href="#midnight"/></svg></span><div class="team-name">После полуночи<small>Готовы отвечать</small></div><strong class="team-score">18</strong></div></div>
+        </section>
+        <section class="scene winner-scene" data-scene="winner" aria-label="Финал" hidden>
+          <div class="winner-rays" aria-hidden="true"><svg><use href="#polar-large"/></svg></div>
+          <div class="winner-content"><div class="winner-kicker">Первые на новой частоте</div><h2>Полярные</h2><div class="winner-score">87 <span>баллов</span></div><div class="winner-caption">Короли первого января</div></div>
+          <footer class="bottom-folio"><span>2 место &nbsp; Мандарины / 82</span><span>3 место &nbsp; После полуночи / 76</span></footer>
+        </section>
+      </div>
+      <div class="demo-tools"><span class="demo-note">Дизайн-пример. Счёт и события показаны для выбора оформления.</span><div class="tool-buttons"><button type="button" data-scene-button="intro" aria-pressed="true">Заставка</button><button type="button" data-scene-button="round" aria-pressed="false">Раунд</button><button type="button" data-scene-button="winner" aria-pressed="false">Финал</button><button type="button" id="play-wave">Импульс</button></div></div>
+    </div>
+  </main>
+
+  <main class="surface phone-surface" id="phone-surface" hidden>
+    <div class="phone-column"><div class="phone-shell"><div class="phone-top"><span>12:01</span><span>NEW YEAR BATTLE</span><span>▰</span></div><div class="phone-identity"><div><b>Полярные</b><small>Ваш командный контроллер</small></div><span class="phone-score" id="phone-score">24</span></div><div class="phone-round"><span>Раунд 1 / 5</span>Новогодняя классика</div><h1 class="phone-status" id="phone-status">Узнали?<br>Нажимайте.</h1><div class="buzzer-area"><button type="button" class="buzzer" id="phone-buzzer" aria-label="Нажать буззер"><svg aria-hidden="true"><use href="#polar-symbol"/></svg><span>Я знаю!</span></button></div><p class="phone-caption" id="phone-caption" aria-live="polite">Доступно 5 баллов.<br>Один ответ на этом фрагменте.</p><div class="phone-power"><button type="button" class="power-button" data-power="double"><span class="power-icon">×2</span> Удвоение</button><button type="button" class="power-button" data-power="chance"><span class="power-icon">↺</span> Второй шанс</button><button type="button" class="power-button" data-power="joker"><span class="power-icon">?</span> Джокер</button></div><button type="button" class="phone-reset" id="phone-reset" hidden>Повторить нажатие</button><div class="phone-home" aria-hidden="true"></div></div><p class="phone-demo-note">Дизайн-пример без сети. Нажмите кнопку,<br>чтобы почувствовать механику контроллера.</p></div>
+  </main>
+
+  <main class="host-surface" id="host-surface" data-page="production" hidden>
+    <div class="host-app"><aside class="host-sidebar"><div class="host-brand"><svg aria-hidden="true"><use href="#polar-symbol"/></svg><b>NEW YEAR<br>BATTLE / 27</b></div><nav class="host-nav" aria-label="Разделы образца пульта"><button type="button" class="active" data-host-page="production">В прямом эфире</button><button type="button" data-host-page="script">Сценарий</button><button type="button" data-host-page="teams">Команды</button><span class="nav-hint">Оперативное управление<br>шоу и событиями</span></nav><div class="host-side-note">Полярный сигнал<br>Художественное направление C<br><br>Локальный дизайн-пример</div></aside><div class="host-main"><header class="host-header"><div><h1>Пульт ведущего</h1><p>Новогодняя классика / Задание 3 из 6</p></div><span class="host-design-label">Дизайн-пример без сети</span></header><div class="host-grid"><section><h2 class="host-section-title">Телевизионный экран <small>Предпросмотр сцены</small></h2><div class="preview-window"><h2 id="host-preview-heading">Узнаёте<br>с первых нот?</h2><strong id="host-preview-points">5</strong><div class="preview-caption" id="host-preview-caption">Новогодняя классика / Можно отвечать</div></div><div class="question-strip"><div><small>Пример ответа для ведущего</small><strong>ABBA — Happy New Year</strong></div><span class="duration" id="host-duration">0,5 с</span></div><div class="host-controls"><button type="button" class="primary" id="host-play">Включить фрагмент</button><button type="button" id="host-next-hint">Следующая подсказка</button><button type="button" id="host-capture">Симулировать нажатие</button><button type="button" id="host-pause">Пауза</button><button type="button" id="host-correct" disabled>Принять ответ</button><button type="button" id="host-wrong" disabled>Отклонить ответ</button></div><div class="host-toast" id="host-toast" role="status">Здесь можно проверить нажатие, подсказку и решение ведущего. Музыкальный файл в дизайн-примере не воспроизводится.</div></section><aside><h2 class="host-section-title">Три команды <small>Пример счёта</small></h2><div class="host-team-list"><div class="host-team"><span class="host-team-emblem"><svg aria-hidden="true"><use href="#diamond"/></svg></span><div><b>Полярные</b><small id="host-polar-status">Буззер открыт</small></div><strong class="host-score" id="host-polar-score">24</strong></div><div class="host-team"><span class="host-team-emblem"><svg aria-hidden="true"><use href="#citrus"/></svg></span><div><b>Мандарины</b><small id="host-orange-status">Буззер открыт</small></div><strong class="host-score">21</strong></div><div class="host-team"><span class="host-team-emblem"><svg aria-hidden="true"><use href="#midnight"/></svg></span><div><b>После полуночи</b><small id="host-midnight-status">Буззер открыт</small></div><strong class="host-score">18</strong></div></div><section class="host-log"><h2 class="host-section-title">Последние события</h2><div class="host-log-list" id="host-log"><div>Открыт дизайн-пример<span>События существуют только в этой вкладке.</span></div></div></section></aside></div><section class="host-session" id="script-page"><span class="session-label">Монтажная логика шоу</span><h2>Всё начинается с сигнала.</h2><p>Образец визуального языка сценария: пять раундов, отбивки и финальная церемония. Настоящий редактор будет реализован после выбора направления.</p><div class="script-line"><span>01</span><b>Заставка и знакомство с командами</b><small>2 мин</small></div><div class="script-line is-current"><span>02</span><b>Новогодняя классика</b><small>8 мин</small></div><div class="script-line"><span>03</span><b>Звук кино</b><small>10 мин</small></div><div class="script-line"><span>04</span><b>Знакомые слова</b><small>7 мин</small></div><div class="script-line"><span>05</span><b>Назад в детство</b><small>10 мин</small></div><div class="script-line"><span>06</span><b>Финальный хаос и церемония</b><small>12 мин</small></div></section><section class="host-session" id="teams-page"><span class="session-label">Эмблемы и командные обозначения</span><h2>Разные характеры.<br>Общая частота.</h2><p>Линейный кристалл Полярных, вращающийся знак Мандаринов и фазовый круг команды После полуночи — простые различимые силуэты для большого экрана и контроллера.</p><div class="script-line"><span><svg aria-hidden="true"><use href="#diamond"/></svg></span><b>Полярные</b><small>24 балла</small></div><div class="script-line"><span><svg aria-hidden="true"><use href="#citrus"/></svg></span><b>Мандарины</b><small>21 балл</small></div><div class="script-line"><span><svg aria-hidden="true"><use href="#midnight"/></svg></span><b>После полуночи</b><small>18 баллов</small></div></section><footer class="host-bottom"><span>Пульт, телевизор и телефон объединены одной графической системой.</span><span>01 января 2027</span></footer></div></div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const params = new URLSearchParams(location.search);
+      const allowedSurfaces = new Set(['tv','phone','host']);
+      const surface = allowedSurfaces.has(params.get('surface')) ? params.get('surface') : 'tv';
+      ['tv','phone','host'].forEach(name => { document.getElementById(name + '-surface').hidden = name !== surface; });
+      const scenes = new Set(['intro','round','winner']);
+      let waveTimer;
+      function stopWave() {
+        clearTimeout(waveTimer);
+        document.getElementById('tv-wave').classList.remove('is-playing');
+        document.getElementById('play-wave').textContent = 'Импульс';
+      }
+      function setScene(scene) {
+        if (!scenes.has(scene)) return;
+        stopWave();
+        document.querySelectorAll('[data-scene]').forEach(section => {
+          section.hidden = section.dataset.scene !== scene;
+          section.classList.remove('is-entering');
+          if (!section.hidden) { void section.offsetWidth; section.classList.add('is-entering'); }
+        });
+        document.querySelectorAll('[data-scene-button]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.sceneButton === scene)));
+        document.getElementById('tv-header-detail').textContent = scene === 'winner' ? ' / Финальная церемония' : ' / Новогодний спецвыпуск';
+      }
+      document.querySelectorAll('[data-scene-button]').forEach(button => button.addEventListener('click', () => setScene(button.dataset.sceneButton)));
+      const wave = document.getElementById('tv-wave');
+      const waveFragment = document.createDocumentFragment();
+      for (let i=0;i<111;i++) {
+        const bar = document.createElement('i');
+        const envelope = Math.pow(Math.sin((i+1)/112*Math.PI), .75);
+        const modulation = .13 + .87 * Math.abs(Math.sin(i*.72) * Math.cos(i*.19));
+        bar.style.setProperty('--h', (0.25 + 4.1 * envelope * modulation).toFixed(2) + 'cqw');
+        bar.style.setProperty('--i', String(i));
+        waveFragment.appendChild(bar);
+      }
+      wave.appendChild(waveFragment);
+      document.getElementById('play-wave').addEventListener('click', () => {
+        const isPlaying = wave.classList.contains('is-playing');
+        setScene('round');
+        if (!isPlaying) {
+          wave.classList.add('is-playing');
+          document.getElementById('play-wave').textContent = 'Остановить';
+          waveTimer = setTimeout(stopWave, 3000);
+        }
+      });
+      setScene(scenes.has(params.get('scene')) ? params.get('scene') : 'intro');
+      document.addEventListener('visibilitychange', () => { if (document.hidden) stopWave(); });
+      window.addEventListener('pagehide', stopWave);
+      window.addEventListener('message', event => {
+        if (event.source !== parent || event.origin !== location.origin) return;
+        if (event.data?.type === 'set-scene') setScene(event.data.scene);
+        if (event.data?.type === 'set-motion') document.documentElement.classList.toggle('reduced-motion', event.data.reduced === true);
+      });
+
+      const buzzer = document.getElementById('phone-buzzer');
+      const reset = document.getElementById('phone-reset');
+      let phoneCaptured = false;
+      const usedPowers = new Set();
+      buzzer.addEventListener('click', () => {
+        if (phoneCaptured) return;
+        phoneCaptured = true;
+        buzzer.disabled = true;
+        buzzer.classList.add('is-captured');
+        buzzer.querySelector('span').textContent = 'Вы первые';
+        document.getElementById('phone-status').innerHTML = 'Сигнал принят.<br>Ваш ответ!';
+        document.getElementById('phone-caption').innerHTML = 'В настоящей игре очередь определяет сервер.<br>Сейчас вы проверяете дизайн нажатия.';
+        reset.hidden = false;
+        if (navigator.vibrate) navigator.vibrate(25);
+      });
+      reset.addEventListener('click', () => {
+        phoneCaptured = false;
+        buzzer.disabled = false;
+        buzzer.classList.remove('is-captured');
+        buzzer.querySelector('span').textContent = 'Я знаю!';
+        document.getElementById('phone-status').innerHTML = 'Узнали?<br>Нажимайте.';
+        document.getElementById('phone-caption').innerHTML = 'Доступно 5 баллов.<br>Один ответ на этом фрагменте.';
+        reset.hidden = true;
+      });
+      document.querySelectorAll('[data-power]').forEach(button => button.addEventListener('click', () => {
+        const power = button.dataset.power;
+        if (usedPowers.has(power)) return;
+        usedPowers.add(power);
+        button.disabled = true;
+        button.style.opacity = '.45';
+        document.getElementById('phone-caption').textContent = power === 'double' ? 'Пример: удвоение выбрано для следующего ответа.' : power === 'chance' ? 'Пример: второй шанс выбран для этого задания.' : 'Пример Джокера: эту песню включают в новогоднюю ночь.';
+      }));
+
+      const host = { score:24, hint:0, captured:false, paused:false, resolved:false };
+      const durations = ['0,5 с','1 с','2 с','4 с','8 с'];
+      const points = [5,4,3,2,1];
+      const toast = document.getElementById('host-toast');
+      const log = document.getElementById('host-log');
+      function hostLog(message) {
+        toast.textContent = message;
+        const entry = document.createElement('div');
+        entry.textContent = message;
+        const detail = document.createElement('span'); detail.textContent = 'Локальное событие дизайн-примера'; entry.appendChild(detail);
+        log.prepend(entry);
+        while (log.children.length > 12) log.lastElementChild.remove();
+      }
+      function syncHost() {
+        document.getElementById('host-polar-score').textContent = String(host.score);
+        document.getElementById('host-duration').textContent = durations[host.hint];
+        document.getElementById('host-preview-points').textContent = String(points[host.hint]);
+        document.getElementById('host-correct').disabled = !host.captured || host.paused || host.resolved;
+        document.getElementById('host-wrong').disabled = !host.captured || host.paused || host.resolved;
+        document.getElementById('host-capture').disabled = host.captured || host.paused || host.resolved;
+        document.getElementById('host-next-hint').disabled = host.hint === 4 || host.paused || host.resolved;
+        document.getElementById('host-play').disabled = host.paused || host.resolved;
+        document.getElementById('host-pause').textContent = host.paused ? 'Продолжить' : 'Пауза';
+        document.getElementById('host-polar-status').textContent = host.paused ? 'Пауза' : host.resolved ? 'Ответ принят' : host.captured ? 'Отвечает первой' : 'Буззер открыт';
+        ['host-orange-status','host-midnight-status'].forEach(id => document.getElementById(id).textContent = host.paused ? 'Пауза' : host.captured || host.resolved ? 'Буззер закрыт' : 'Буззер открыт');
+        document.getElementById('host-preview-caption').textContent = host.paused ? 'Техническая пауза' : host.resolved ? 'Ответ принят / +'+points[host.hint]+' баллов' : host.captured ? 'Отвечает команда Полярные' : 'Новогодняя классика / Можно отвечать';
+        document.getElementById('host-preview-heading').innerHTML = host.paused ? 'Пауза.<br>Скоро вернёмся.' : host.resolved ? 'Верно!<br>С Новым годом.' : host.captured ? 'Полярные,<br>ваш ответ.' : 'Узнаёте<br>с первых нот?';
+      }
+      document.getElementById('host-play').addEventListener('click', () => hostLog('Показана команда воспроизведения '+durations[host.hint]+'. В дизайн-примере нет музыкального файла.'));
+      document.getElementById('host-capture').addEventListener('click', () => { if (host.paused || host.captured || host.resolved) return; host.captured = true; hostLog('Симуляция: Полярные нажали первыми.'); syncHost(); });
+      document.getElementById('host-next-hint').addEventListener('click', () => { if(host.paused || host.resolved || host.hint>=4) return; host.hint++; host.captured=false; hostLog('Открыта подсказка '+durations[host.hint]+'. За ответ — '+points[host.hint]+'.'); syncHost(); });
+      document.getElementById('host-pause').addEventListener('click', () => { host.paused=!host.paused; hostLog(host.paused ? 'Дизайн-пример поставлен на паузу.' : 'Дизайн-пример продолжен.'); syncHost(); });
+      document.getElementById('host-correct').addEventListener('click', () => { if(!host.captured || host.paused || host.resolved) return; host.resolved=true; host.score+=points[host.hint]; hostLog('Ответ принят. Полярные получают '+points[host.hint]+' баллов.'); syncHost(); });
+      document.getElementById('host-wrong').addEventListener('click', () => { if(!host.captured || host.paused || host.resolved) return; host.captured=false; hostLog('Ответ отклонён. В образце нажатие можно повторить.'); syncHost(); });
+      document.querySelectorAll('[data-host-page]').forEach(button => button.addEventListener('click', () => { document.getElementById('host-surface').dataset.page=button.dataset.hostPage; document.querySelectorAll('[data-host-page]').forEach(nav=>nav.classList.toggle('active',nav===button)); }));
+      syncHost();
+      function fitPresentation() {
+        const root = document.documentElement;
+        if (surface === 'phone') {
+          const column = document.querySelector('.phone-column');
+          const scale = Math.min(1, (innerWidth - 30) / column.offsetWidth, (innerHeight - 24) / column.offsetHeight);
+          root.style.setProperty('--phone-scale', String(Math.max(0.1, scale)));
+        }
+        if (surface === 'host' && root.classList.contains('embedded')) {
+          root.style.setProperty('--host-scale', String(Math.min(innerWidth / 1400, innerHeight / 900)));
+        }
+      }
+      fitPresentation();
+      window.addEventListener('resize', fitPresentation, { passive:true });
+      if (document.fonts) document.fonts.ready.then(fitPresentation);
+      if (surface === 'phone' && 'ResizeObserver' in window) new ResizeObserver(fitPresentation).observe(document.querySelector('.phone-column'));
+    })();
+  </script>
+</body>
+</html>

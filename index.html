@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <meta name="description" content="Три интерактивных направления дизайна NEW YEAR BATTLE 2027. Телевизионный экран, контроллер команды и пульт ведущего.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/gallery.css">
+  <title>NEW YEAR BATTLE 2027 — выбор дизайна</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="NEW YEAR BATTLE — начало"><img src="./assets/mark.svg" width="34" height="34" alt=""><span>NEW YEAR<br><b>BATTLE 2027</b></span></a>
+    <span class="topbar-note">Новогоднее шоу <span>1 января 2027</span></span>
+    <span class="stage-label">Выбираем характер</span>
+  </header>
+  <main>
+    <section class="introduction" aria-labelledby="page-title">
+      <div><p class="kicker">Три направления. Одно шоу.</p><h1 id="page-title">Какой будет<br>наша полночь?</h1></div>
+      <div class="intro-note"><p>Выберите атмосферу, которая вам ближе.<br>В каждом варианте можно посмотреть ТВ,<br>нажать на буззер и открыть пульт.</p><span>Интерактивные дизайн-примеры</span></div>
+    </section>
+
+    <div class="directions" role="tablist" aria-label="Вариант дизайна">
+      <button id="tab-chrome" class="direction active" role="tab" aria-selected="true" aria-controls="design-preview" data-direction="chrome"><span class="direction-swatch chrome-swatch" aria-hidden="true"></span><span><b>Полярный хром</b><small>Холодный металл. Большая сцена.</small></span><span class="direction-check" aria-hidden="true">✓</span></button>
+      <button id="tab-gala" class="direction" role="tab" aria-selected="false" aria-controls="design-preview" data-direction="gala" tabindex="-1"><span class="direction-swatch gala-swatch" aria-hidden="true"></span><span><b>Золотой эфир</b><small>Тёплый свет. Музыкальная церемония.</small></span><span class="direction-check" aria-hidden="true">✓</span></button>
+      <button id="tab-signal" class="direction" role="tab" aria-selected="false" aria-controls="design-preview" data-direction="signal" tabindex="-1"><span class="direction-swatch signal-swatch" aria-hidden="true"></span><span><b>Полярный сигнал</b><small>Чистая графика. Смелый ритм.</small></span><span class="direction-check" aria-hidden="true">✓</span></button>
+    </div>
+
+    <section id="design-preview" class="preview-section" role="tabpanel" aria-labelledby="tab-chrome">
+      <div class="preview-toolbar">
+        <div class="surface-tabs" role="group" aria-label="Экран">
+          <button data-surface="tv" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Телевизор</button>
+          <button data-surface="phone" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg>Телефон</button>
+          <button data-surface="host" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M12 3v18M20 3v18"/><rect x="1" y="6" width="6" height="4" rx="1"/><rect x="9" y="13" width="6" height="4" rx="1"/><rect x="17" y="7" width="6" height="4" rx="1"/></svg>Пульт ведущего</button>
+        </div>
+        <button id="fullscreen" class="icon-button" aria-label="Открыть пример на весь экран" title="На весь экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
+      </div>
+      <div class="frame-shell"><iframe id="preview" src="./concepts/chrome.html?surface=tv&scene=intro" title="Полярный хром — телевизионный экран" allow="fullscreen" loading="eager"></iframe></div>
+      <div class="preview-bottom"><span id="surface-instruction" hidden></span>
+        <div class="scene-tabs" role="group" aria-label="Сцена"><button data-scene="intro" aria-pressed="true">Заставка</button><button data-scene="round" aria-pressed="false">Музыкальный раунд</button><button data-scene="winner" aria-pressed="false">Победители</button></div>
+        <button id="motion" aria-pressed="false"><span class="motion-dot" aria-hidden="true"></span><span>Уменьшить движение</span></button>
+      </div>
+    </section>
+
+    <section class="design-description" aria-live="polite" aria-atomic="true">
+      <div><span class="description-label">Характер направления</span><h2 id="direction-title">Полярный хром</h2><p id="direction-description">Кинематографическая зимняя ночь. Скульптурные цифры, ледяной металл и направленный свет. Продолжение Liquid Chrome из квиза для Владоса, с более крупной и спокойной композицией.</p></div>
+      <div class="details"><div class="palette" id="palette" aria-label="Цвета направления"></div><p id="direction-features">Металлический знак 2027<br>Тактильный серебристый буззер<br>Плотный режиссёрский пульт</p></div>
+    </section>
+    <aside class="choice-note"><span class="choice-star" aria-hidden="true">✳</span><div><h2>Можно собрать своё сочетание</h2><p>Например: сцена «Полярный хром», тёплый золотой финал и пульт из «Полярного сигнала». Напишите название любимого варианта и детали, которые хочется сохранить.</p></div></aside>
+    <footer><span>NEW YEAR BATTLE 2027</span><p>Это выбор дизайна. Сетевая игра, музыка и реальные результаты появятся на этапе разработки.</p><a id="direct-link" href="./concepts/chrome.html?surface=tv&scene=intro" target="_blank" rel="noopener">Открыть пример отдельно</a></footer>
+  </main>
+  <script type="module" src="/gallery.js"></script>
+</body>
+</html>
