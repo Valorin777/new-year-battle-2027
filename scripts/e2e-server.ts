@@ -1,6 +1,6 @@
 import { createShowServer } from '../server/index';
 import { mkdirSync, mkdtempSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { recycle } from '../server/recycle';
 import { resolve } from 'node:path';
 
 mkdirSync('.verification', { recursive: true });
@@ -12,7 +12,7 @@ console.log('E2E server ready at http://127.0.0.1:4267');
 let stopping = false;
 async function stop() {
   if (stopping) return; stopping = true; await show.close();
-  if (process.platform === 'darwin') execFileSync('/usr/bin/trash', [directory]);
+  recycle(directory, resolve('.verification'));
   process.exit(0);
 }
 process.once('SIGINT', stop); process.once('SIGTERM', stop);

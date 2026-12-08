@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { io, type Socket } from 'socket.io-client';
 import JSZip from 'jszip';
 import { createShowServer } from '../server/index';
+import { recycle } from '../server/recycle';
 import { createGame } from '../engine/index';
 import { rehearsalScenario } from '../engine/rehearsal-content';
 import type { AuthSession, CommandEnvelope, CommandResult, GameCommand, GameView, MediaRecord, Scenario } from '../shared/model';
@@ -16,7 +16,7 @@ afterEach(async () => {
   for (const fixture of fixtures.splice(0)) {
     fixture.sockets.forEach(s => s.disconnect());
     await fixture.show.close();
-    if (existsSync(fixture.path)) execFileSync('/usr/bin/trash', [fixture.path]);
+    recycle(fixture.path, resolve('.verification'));
   }
 });
 function scenario(): Scenario {

@@ -5,17 +5,17 @@ import { rateLimit } from 'express-rate-limit';
 import { Server as SocketServer, type Socket } from 'socket.io';
 import { createServer } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, chmodSync, createReadStream, createWriteStream } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, createReadStream, createWriteStream } from 'node:fs';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { resolve, join, basename } from 'node:path';
 import { networkInterfaces } from 'node:os';
-import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import JSZip from 'jszip';
 import { ZodError } from 'zod';
 import { Store } from './store';
 import { chooseLanAddress } from './network';
+import { recycle } from './recycle';
 import { commandSchema, joinSchema, loginSchema, metadataSchema, scenarioSchema, validateSnapshot } from '../shared/schema';
 import { createGame, applyCommand, currentQuestion, viewFor } from '../engine/index';
 import { defaultScenario } from './content';
@@ -43,11 +43,6 @@ function sniff(data: Buffer): { mime: string; kind: MediaRecord['kind'] } | null
   if (data[0] === 255 && data[1] === 216 && data[2] === 255) return { mime: 'image/jpeg', kind: 'image' };
   if (data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP') return { mime: 'image/webp', kind: 'image' };
   return null;
-}
-function recycle(path: string, dataDir: string) {
-  if (!existsSync(path)) return;
-  if (process.platform === 'darwin' && existsSync('/usr/bin/trash')) { execFileSync('/usr/bin/trash', [path]); return; }
-  const trash = join(dataDir, 'trash'); mkdirSync(trash, { recursive: true }); renameSync(path, join(trash, `${Date.now()}-${basename(path)}`));
 }
 function safeMediaName(name: unknown): string {
   if (typeof name !== 'string') throw new Error('В медиапакете отсутствует имя файла.');
