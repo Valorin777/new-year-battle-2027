@@ -101,13 +101,10 @@ export default function ProductionShell({
         <div className="production-sidebar-bottom">
           <a href="#/host">Пульт ведущего</a>
           <a href="#/admin">Подготовка шоу</a>
-          <a href="#/rehearsal">Репетиция</a>
           <span
             className={`production-mode ${view?.mode === "rehearsal" ? "is-rehearsal" : ""}`}
           >
-            {view?.mode === "rehearsal"
-              ? "Репетиция · отдельно от игры"
-              : "Живое мероприятие"}
+            Живая игра
           </span>
           <button
             className="production-collapse"

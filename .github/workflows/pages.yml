@@ -37,7 +37,7 @@ jobs:
         run: npm run test:e2e
       - name: Verify browser persistence and recovery
         run: npm run test:storage
-      - name: Verify static hosting and offline rehearsal
+      - name: Verify three live screens on static hosting
         run: npm run verify:production
       - name: Preserve browser diagnostics on failure
         if: failure()

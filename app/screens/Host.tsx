@@ -30,6 +30,7 @@ const labels: Record<Phase, string> = {
   correct: "Ответ принят",
   wrong: "Неверный ответ",
   reveal: "Раскрытие ответа",
+  "question-results": "Результаты вопроса",
   "round-results": "Итоги раунда",
   break: "Перерыв",
   "final-countdown": "Перед объявлением",
@@ -129,6 +130,12 @@ export function nextAction(
         command: { type: "next" },
         hint: "После последнего задания откроются итоги раунда.",
       };
+    case "question-results":
+      return {
+        label: "Продолжить шоу",
+        command: { type: "next" },
+        hint: "Смотрим, как изменился счёт. Дальше шоу продолжится само.",
+      };
     case "round-results":
       return {
         label: "Продолжить шоу",
@@ -192,6 +199,7 @@ const phaseChoices: Phase[] = [
 ];
 
 export default function Host({ client, view, actor }: Props) {
+  const [advanced, setAdvanced] = useState(false);
   const [section, setSection] = useState("live");
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -202,6 +210,7 @@ export default function Host({ client, view, actor }: Props) {
   const [scoreTeam, setScoreTeam] = useState("");
   const [scoreDelta, setScoreDelta] = useState(1);
   const pending = useRef(false);
+  const previewClient = useRef<ShowClient | null>(null);
   const clockOffset = useRef(0);
   useEffect(() => {
     if (view) clockOffset.current = view.health.serverTime - Date.now();
@@ -256,6 +265,30 @@ export default function Host({ client, view, actor }: Props) {
         return;
       const key = event.code;
       const shortcuts = view.settings.hotkeys;
+      if (!advanced && key === "Space") {
+        if (view.phase === "results") return;
+        event.preventDefault();
+        void action(
+          (view.phase === "intro" || view.phase === "lobby") &&
+            view.startedAt === null
+            ? { type: "start" }
+            : view.phase === "paused" || view.phase === "technical-pause"
+              ? { type: "resume" }
+              : !view.settings.autopilot
+                ? { type: "autopilot", enabled: true }
+                : { type: "pause" },
+        );
+        return;
+      }
+      if (
+        !advanced &&
+        ![
+          shortcuts.pause || "KeyP",
+          shortcuts.correct || "KeyY",
+          shortcuts.wrong || "KeyN",
+        ].includes(key)
+      )
+        return;
       if (key === (shortcuts.pause || "KeyP")) {
         event.preventDefault();
         void action({
@@ -287,6 +320,7 @@ export default function Host({ client, view, actor }: Props) {
       if (key === (shortcuts.correct || "KeyY") && view.phase === "answering") {
         event.preventDefault();
         void action({ type: "answer", correct: true });
+        return;
       }
       if (key === (shortcuts.wrong || "KeyN") && view.phase === "answering") {
         event.preventDefault();
@@ -310,26 +344,41 @@ export default function Host({ client, view, actor }: Props) {
     };
     addEventListener("keydown", handler);
     return () => removeEventListener("keydown", handler);
-  }, [view, busy, action]);
-  const openTV = async () => {
-    try {
-      const session = await client.request<AuthSession>("/api/tv-session", {
-        method: "POST",
-      });
-      const url = new URL(location.href);
-      url.hash = `/tv?token=${encodeURIComponent(session.token)}&server=${encodeURIComponent(client.getServerUrl())}`;
-      setTvUrl(url.href);
-      setMessage(
-        "Предпросмотр создан. Откройте ТВ отдельно и включите на нём звук одним нажатием.",
-      );
-      setError(false);
-    } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : "Не удалось создать ТВ-сессию.",
-      );
-      setError(true);
-    }
-  };
+  }, [view, busy, action, advanced]);
+  const openTV = useCallback(
+    async (showMessage = true) => {
+      try {
+        const session = await client.request<AuthSession>("/api/tv-session", {
+          method: "POST",
+        });
+        const url = new URL(location.href);
+        url.hash = `/tv?token=${encodeURIComponent(session.token)}&server=${encodeURIComponent(client.getServerUrl())}`;
+        setTvUrl(url.href);
+        if (showMessage)
+          setMessage(
+            "Предпросмотр создан. Откройте ТВ отдельно и включите на нём звук одним нажатием.",
+          );
+        setError(false);
+      } catch (e) {
+        setMessage(
+          e instanceof Error ? e.message : "Не удалось создать ТВ-сессию.",
+        );
+        setError(true);
+      }
+    },
+    [client],
+  );
+  useEffect(() => {
+    if (
+      !view ||
+      !actor ||
+      !["admin", "host"].includes(actor.role) ||
+      previewClient.current === client
+    )
+      return;
+    previewClient.current = client;
+    void openTV(false);
+  }, [view?.id, actor?.role, client, openTV]);
   const sortedTeams = useMemo(
     () => (view ? [...view.teams].sort((a, b) => b.score - a.score) : []),
     [view],
@@ -380,6 +429,20 @@ export default function Host({ client, view, actor }: Props) {
           ? "Нужна проверенная запись. Добавьте её в медиатеку или пропустите задание."
           : "Ждём готовности звука на ТВ. Откройте телевизионный экран и нажмите «Включить звук»."
         : null;
+  if (!advanced)
+    return (
+      <SimpleHost
+        client={client}
+        view={view}
+        tvUrl={tvUrl}
+        remaining={remaining}
+        busy={controlsDisabled}
+        error={error ? message : ""}
+        onAction={action}
+        onAdvanced={() => setAdvanced(true)}
+        onOpenTV={() => void openTV()}
+      />
+    );
   return (
     <ProductionShell
       client={client}
@@ -412,6 +475,12 @@ export default function Host({ client, view, actor }: Props) {
       ]}
       toolbar={
         <>
+          <button
+            className="production-button"
+            onClick={() => setAdvanced(false)}
+          >
+            Простой пульт
+          </button>
           <button
             className="production-button"
             disabled={controlsDisabled}
@@ -479,9 +548,7 @@ export default function Host({ client, view, actor }: Props) {
                     className="production-button"
                     onClick={() => void openTV()}
                   >
-                    {view.health.virtualTV
-                      ? "Показать экран репетиции"
-                      : "Подключить ТВ и предпросмотр"}
+                    Показать большой экран
                   </button>
                 </div>
               )}
@@ -492,11 +559,7 @@ export default function Host({ client, view, actor }: Props) {
                   view.health.tvConnected ? "production-ok" : "production-warn"
                 }
               >
-                {view.health.virtualTV
-                  ? "Виртуальный эфир репетиции"
-                  : view.health.tvConnected
-                    ? "ТВ в сети"
-                    : "ТВ ещё не подключён"}
+                {view.health.tvConnected ? "ТВ в сети" : "ТВ ещё не подключён"}
               </span>
               <span>
                 {view.health.virtualTV
@@ -508,7 +571,10 @@ export default function Host({ client, view, actor }: Props) {
               {tvUrl && (
                 <a
                   className="production-text-link"
-                  href={tvUrl}
+                  href={publicScreenLink(
+                    tvUrl,
+                    view.health.serverUrl || client.getServerUrl(),
+                  )}
                   target="_blank"
                   rel="noopener"
                 >
@@ -589,7 +655,7 @@ export default function Host({ client, view, actor }: Props) {
               )}
               {question && (
                 <div className="production-hint-levels">
-                  {(question?.durations || [0.5, 1, 2, 4, 8]).map(
+                  {(question?.durations || [3, 5, 8, 12, 18]).map(
                     (seconds, index) => (
                       <span
                         key={index}
@@ -1058,4 +1124,280 @@ function keyName(code: string) {
         : code.startsWith("Key")
           ? code.slice(3)
           : code;
+}
+
+function SimpleHost({
+  client,
+  view,
+  tvUrl,
+  remaining,
+  busy,
+  error,
+  onAction,
+  onAdvanced,
+  onOpenTV,
+}: {
+  client: ShowClient;
+  view: GameView;
+  tvUrl: string;
+  remaining: number | null;
+  busy: boolean;
+  error: string;
+  onAction: (command: GameCommand) => Promise<void>;
+  onAdvanced: () => void;
+  onOpenTV: () => void;
+}) {
+  const team = view.teams.find((item) => item.id === view.capturedTeamId);
+  const question = view.question ? view.privateQuestion : null;
+  const paused = view.phase === "paused" || view.phase === "technical-pause";
+  const before = view.phase === "intro" || view.phase === "lobby";
+  const waiting = view.phase === "lobby" && view.startedAt !== null;
+  const finished = view.phase === "results";
+  const audioPlaying =
+    view.audioStartedAt !== null &&
+    (!("audioEndedAt" in view) || view.audioEndedAt == null);
+  const instruction: Record<Phase, string> = {
+    intro: "Нажмите «Начать шоу». Всё остальное пойдёт само.",
+    lobby: "Капитаны подключаются. Как только все будут готовы, начнём.",
+    rules: "На экране — правила. Шоу продолжится само.",
+    countdown: "Сейчас начнём. Команды, приготовьтесь!",
+    "round-intro": "Посмотрите правила раунда вместе с командами.",
+    "question-ready": "Готовим следующий фрагмент. Нажимать ничего не нужно.",
+    playing: "Запускаем фрагмент. Кнопки откроются вместе со звуком.",
+    "buzz-open": "Кто узнал — нажимает кнопку и отвечает вслух.",
+    answering: `Слушаем ответ команды «${team?.name || "…"}». Верно или нет?`,
+    correct: "Есть! Баллы уже начислены. Сейчас покажем ответ.",
+    wrong: "Не угадали. Остальные команды ещё могут ответить.",
+    reveal: "Вот правильный ответ. Дальше перейдём автоматически.",
+    "question-results":
+      "Смотрим, как изменился счёт. Дальше шоу продолжится само.",
+    "round-results": "Смотрим счёт. Следующий раунд начнётся сам.",
+    break: "Небольшой перерыв. Шоу продолжится само.",
+    "final-countdown": "Приготовьтесь поздравлять победителей!",
+    nominations: "Время поздравлений и заслуженных номинаций.",
+    "podium-third": "Встречаем команду на пьедестале!",
+    "podium-second": "Аплодисменты второму месту!",
+    winner: "Вот они, победители!",
+    results: "Спасибо за игру! Итоговую карточку можно сохранить.",
+    paused: "Можно передохнуть. Продолжим, когда будете готовы.",
+    "technical-pause":
+      "Шоу на паузе. Проверьте звук и подключение ТВ, затем продолжайте.",
+  };
+  const command: GameCommand =
+    before && !waiting
+      ? { type: "start" }
+      : paused
+        ? { type: "resume" }
+        : !view.settings.autopilot
+          ? { type: "autopilot", enabled: true }
+          : { type: "pause" };
+  const commandLabel =
+    before && !waiting
+      ? "Начать шоу"
+      : paused
+        ? "Продолжить шоу"
+        : !view.settings.autopilot
+          ? "Продолжить автоматически"
+          : "Пауза";
+  const join = new URL(view.health.serverUrl || location.href.split("#")[0]);
+  const joinParams = new URLSearchParams({ server: client.getServerUrl() });
+  if (view.health.joinCode) joinParams.set("code", view.health.joinCode);
+  join.hash = `/join?${joinParams}`;
+  return (
+    <main className="simple-host" aria-labelledby="simple-host-title">
+      <header className="simple-host-header">
+        <div>
+          <span className="simple-eyebrow">Ёлки, это баттл!</span>
+          <h1 id="simple-host-title">Ведём праздник</h1>
+        </div>
+        <button className="simple-link-button" onClick={onAdvanced}>
+          Дополнительно
+        </button>
+      </header>
+      <div className="simple-host-layout">
+        <section
+          className="simple-live-screen"
+          aria-label="Что сейчас на большом экране"
+        >
+          {tvUrl ? (
+            <iframe
+              title="Живой предпросмотр телевизора"
+              src={`${tvUrl}&preview=1`}
+            />
+          ) : (
+            <div className="simple-preview-loading">
+              <strong>
+                {view.health.tvConnected
+                  ? "Телевизор в эфире"
+                  : "Большой экран"}
+              </strong>
+              <p>
+                {error
+                  ? "Предпросмотр пока не открылся."
+                  : "Загружаем живой предпросмотр…"}
+              </p>
+              {error && (
+                <button onClick={onOpenTV}>Открыть предпросмотр</button>
+              )}
+            </div>
+          )}
+          <div className="simple-live-caption">
+            <span>
+              <i className={view.health.tvConnected ? "is-ready" : ""} />
+              {view.health.tvConnected
+                ? "ТВ подключён"
+                : "Откройте ТВ на большом экране"}
+            </span>
+            {tvUrl && (
+              <a
+                href={publicScreenLink(
+                  tvUrl,
+                  view.health.serverUrl || client.getServerUrl(),
+                )}
+                target="_blank"
+                rel="noopener"
+              >
+                Открыть ТВ ↗
+              </a>
+            )}
+          </div>
+        </section>
+        <section className="simple-host-controls" aria-label="Текущий шаг шоу">
+          <div className="simple-current-step">
+            <span className="simple-eyebrow">
+              {view.round?.title || "Собираемся играть"}
+              {view.question
+                ? ` · ${view.progress.current}/${view.progress.total}`
+                : ""}
+            </span>
+            <h2>{labels[view.phase]}</h2>
+            <p aria-live="polite">{instruction[view.phase]}</p>
+            {remaining !== null &&
+              !audioPlaying &&
+              !paused &&
+              !before &&
+              view.phase !== "answering" && (
+                <span className="simple-auto-time">
+                  Дальше автоматически · {remaining} с
+                </span>
+              )}
+          </div>
+          {question && (
+            <div className="simple-private-answer">
+              <span>Ответ для ведущего</span>
+              <strong>{question.answer}</strong>
+              {question.alternatives.length > 0 && (
+                <details>
+                  <summary>Другие формулировки</summary>
+                  <p>{question.alternatives.join(" · ")}</p>
+                </details>
+              )}
+            </div>
+          )}
+          {view.phase === "round-intro" && (
+            <ol className="simple-round-rules">
+              {view.round?.instructions.slice(0, 3).map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ol>
+          )}
+          {error && (
+            <p className="simple-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="simple-control-dock">
+            {view.phase === "answering" && (
+              <div className="simple-decisions">
+                <button
+                  className="simple-correct"
+                  disabled={busy}
+                  onClick={() =>
+                    void onAction({ type: "answer", correct: true })
+                  }
+                >
+                  ✓ Верно
+                </button>
+                <button
+                  className="simple-wrong"
+                  disabled={busy}
+                  onClick={() =>
+                    void onAction({ type: "answer", correct: false })
+                  }
+                >
+                  ✕ Неверно
+                </button>
+              </div>
+            )}
+            {finished ? (
+              <a className="simple-main-button" href="#/results">
+                Сохранить итог игры
+              </a>
+            ) : (
+              <button
+                className={`simple-main-button ${(before && !waiting) || paused || !view.settings.autopilot ? "is-start" : "is-pause"}`}
+                disabled={busy}
+                onClick={() => void onAction(command)}
+              >
+                {busy
+                  ? "Одну секунду…"
+                  : `${(before && !waiting) || paused ? "▶" : view.settings.autopilot ? "Ⅱ" : "▶"} ${commandLabel}`}
+              </button>
+            )}
+            {before && (
+              <span className="simple-control-note">
+                Вы только принимаете ответы. Переходы и баллы — автоматически.
+              </span>
+            )}
+          </div>
+        </section>
+        <section className="simple-host-teams" aria-label="Три команды">
+          {view.teams.map((item) => (
+            <div
+              key={item.id}
+              className={item.id === view.capturedTeamId ? "is-answering" : ""}
+            >
+              <span style={{ background: item.color }} aria-hidden="true" />
+              <strong>{item.name}</strong>
+              <b>{item.score}</b>
+              <small>
+                {item.id === view.capturedTeamId
+                  ? "Отвечает"
+                  : item.ready
+                    ? "Готова"
+                    : "Подключается"}
+              </small>
+            </div>
+          ))}
+        </section>
+      </div>
+      {before && (
+        <footer className="simple-host-footer">
+          <a href={join.href} target="_blank" rel="noopener">
+            Ссылка для телефонов ↗
+          </a>
+          {view.health.joinCode && (
+            <span>
+              Код команд: <strong>{view.health.joinCode}</strong>
+            </span>
+          )}
+          {client.getActor()?.role === "admin" && (
+            <a href="#/admin">Подготовить музыку</a>
+          )}
+        </footer>
+      )}
+    </main>
+  );
+}
+
+function publicScreenLink(url: string, server: string) {
+  try {
+    const source = new URL(url);
+    const result = new URL(server);
+    const params = new URLSearchParams(source.hash.split("?")[1]);
+    result.hash = `/tv?${params}`;
+    return result.href;
+  } catch {
+    return url;
+  }
 }

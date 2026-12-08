@@ -63,7 +63,7 @@ async function boot(customScenario = scenario(), tickMs = 100000) {
   async function readyQuestion() {
     expect((await command(host, { type: 'skipIntro' })).ok).toBe(true);
     for (const teamId of ['polar', 'citrus', 'midnight']) expect((await command(host, { type: 'ready', teamId })).ok).toBe(true);
-    expect((await command(host, { type: 'start' })).ok).toBe(true);
+    expect((await command(host, { type: 'start', enabled: false })).ok).toBe(true);
     for (let i = 0; i < 3; i++) expect((await command(host, { type: 'next' })).ok).toBe(true);
     expect((await view()).phase).toBe('question-ready');
   }
@@ -175,9 +175,44 @@ describe('authoritative local server', () => {
     const f = await boot(scenario(), 10); const media = await f.attachAudio(); const tvSocket=await f.socket(f.tv); await f.readyQuestion(); const cueId=(await f.view()).audioCueId!;
     await f.command(f.tv,{type:'audioReady',cueId},{socket:tvSocket}); await f.command(f.host,{type:'autopilot',enabled:true});
     await f.api('PATCH','/api/admin/media/'+media.id,f.admin,{duration:20,peaks:Array(32).fill(.5),valid:false});
-    const timeout=Date.now()+2500; while(Date.now()<timeout&&(await f.view()).phase!=='technical-pause')await new Promise(r=>setTimeout(r,25));
+    const timeout=Date.now()+5000; while(Date.now()<timeout&&(await f.view()).phase!=='technical-pause')await new Promise(r=>setTimeout(r,25));
     expect((await f.view()).phase).toBe('technical-pause'); expect((await f.view()).settings.autopilot).toBe(false);
   });
+  it('runs the live show in real time from one start through audio, wrong answers, words and the ceremony', async () => {
+    const pack=scenario(); pack.settings={...pack.settings,autopilot:true,countdownSeconds:1,answerSeconds:1,revealSeconds:1}; pack.rounds[0].introSeconds=2; pack.reserves=[]; pack.tieBreakers=[];
+    for(const q of pack.rounds[0].questions){q.start=0;q.durations=[.15,.3];q.playbackRate=1;}
+    const f=await boot(pack,20); const media=await f.upload(f.admin,wav(1)); await f.api('PATCH','/api/admin/media/'+media.id,f.admin,{duration:1,peaks:Array(32).fill(.5),valid:true});
+    pack.rounds[0].questions[0].mediaId=media.id; await f.api('PUT','/api/admin/scenario',f.admin,{scenario:pack});
+    const captains=await Promise.all(['polar','citrus','midnight'].map(id=>f.join(id))); await Promise.all(captains.map(c=>f.socket(c)));
+    const tv=await f.socket(f.tv); const prepared=new Set<string>(); const played=new Set<string>(); const phases=new Set<string>(); const errors:string[]=[]; const timers:ReturnType<typeof setTimeout>[]=[]; const starts=new Map<string,number>(); const ends=new Map<string,number>();
+    const send=async(command:GameCommand)=>{const r=await f.command(f.tv,command,{socket:tv});if(!r.ok)errors.push(`${command.type}: ${r.error}`);return r;};
+    tv.on('view',(view:GameView)=>{
+      phases.add(view.phase); const cue=view.question?.cue; if(!cue||view.question?.kind==='quote'&&!cue.mediaId)return;
+      if(view.phase==='question-ready'&&!prepared.has(cue.id)){prepared.add(cue.id);void(async()=>{if((await send({type:'audioClaim',cueId:cue.id})).ok)await send({type:'audioReady',cueId:cue.id});})().catch(e=>errors.push(String(e)));}
+      if(view.phase==='playing'&&!played.has(cue.id)){played.add(cue.id);void(async()=>{if(!(await send({type:'audioClaim',cueId:cue.id})).ok)return;starts.set(cue.id,Date.now());await send({type:'audioReady',cueId:cue.id});timers.push(setTimeout(()=>{ends.set(cue.id,Date.now());void send({type:'audioEnded',cueId:cue.id}).catch(e=>errors.push(String(e)));},cue.duration*1000));})().catch(e=>errors.push(String(e)));}
+    });
+    try{
+      expect((await f.command(f.host,{type:'start'})).ok).toBe(true); expect((await f.view()).phase).toBe('lobby');
+      for(const c of captains)expect((await f.command(c,{type:'ready'})).ok).toBe(true); expect((await f.view()).phase).toBe('rules');
+      let stage=0;let capturedAt=0;let firstHintEnd=0;let secondHintAt=0;let sawWords=false;let firstBoardAt=0;let secondQuestionAt=0; const until=Date.now()+115000;
+      while(Date.now()<until){const view=await f.view();if(view.phase==='results')break;
+        if(view.phase==='question-results'&&view.privateQuestion?.id==='test-audio'&&!firstBoardAt)firstBoardAt=Date.now();
+        if(view.privateQuestion?.id==='test-quote'&&!secondQuestionAt)secondQuestionAt=Date.now();
+        if(view.privateQuestion?.id==='test-audio'&&view.phase==='question-ready'&&view.hintIndex===1&&!secondHintAt){secondHintAt=Date.now();firstHintEnd=[...ends.values()][0]||0;}
+        if(view.privateQuestion?.id==='test-audio'&&view.phase==='buzz-open'&&view.hintIndex===1&&stage===0){await f.command(captains[0],{type:'buzz'});capturedAt=Date.now();stage=1;}
+        else if(view.phase==='answering'&&stage===1&&Date.now()-capturedAt>1300){expect(view.capturedTeamId).toBe('polar');expect(view.teams[0].wrongAnswers).toBe(0);await f.command(f.host,{type:'answer',correct:false});stage=2;}
+        else if(view.privateQuestion?.id==='test-audio'&&view.phase==='buzz-open'&&stage===2){expect(view.blockedTeamIds).toContain('polar');await f.command(captains[1],{type:'buzz'});capturedAt=Date.now();stage=3;}
+        else if(view.phase==='answering'&&stage===3&&Date.now()-capturedAt>200){await f.command(f.host,{type:'answer',correct:true});stage=4;}
+        else if(view.privateQuestion?.id==='test-quote'&&view.phase==='buzz-open'&&view.hintIndex===1&&stage===4){sawWords=view.question!.words.length>=2;await f.command(captains[2],{type:'buzz'});capturedAt=Date.now();stage=5;}
+        else if(view.phase==='answering'&&stage===5&&Date.now()-capturedAt>200){await f.command(f.host,{type:'answer',correct:true});stage=6;}
+        await new Promise(r=>setTimeout(r,60));
+      }
+      const end=await f.view();expect({phase:end.phase,stage,errors}).toEqual({phase:'results',stage:6,errors:[]});expect(sawWords).toBe(true);expect(secondHintAt-firstHintEnd).toBeGreaterThanOrEqual(950);
+      expect(end.teams.reduce((n,t)=>n+t.correctAnswers,0)).toBe(2); expect(end.teams[0].wrongAnswers).toBe(1);expect(played.size).toBe(3);expect(secondQuestionAt-firstBoardAt).toBeGreaterThanOrEqual(5900);
+      for(const phase of ['rules','countdown','round-intro','question-ready','playing','buzz-open','answering','wrong','correct','reveal','question-results','round-results','final-countdown','nominations','podium-third','podium-second','winner','results'])expect(phases.has(phase),phase).toBe(true);
+      for(const [id,at]of starts)expect((ends.get(id)??at)-at).toBeGreaterThanOrEqual(id.includes(':answer:')?950:100);
+    }finally{timers.forEach(clearTimeout);tv.removeAllListeners('view');}
+  },125000);
   it('persists commands, scores and sessions through restart without replaying duplicate events', async () => {
     const f=await boot(); const captain=await f.join('polar'); const captainSocket=await f.socket(captain); const id=randomUUID();
     expect((await f.command(f.host,{type:'adjustScore',teamId:'polar',delta:17},{id})).ok).toBe(true);

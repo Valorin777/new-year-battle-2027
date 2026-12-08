@@ -14,7 +14,7 @@ const health: ServerHealth = { online: true, tvConnected: true, tvAudioReady: tr
 const step = (s: GameState, c: GameCommand, actor = host, pack = rehearsalScenario, now = 1000) => applyCommand(s, c, actor, pack, now);
 function ready(pack: Scenario = rehearsalScenario): GameState {
   let state = createGame(pack, 'rehearsal', 'test-game');
-  for (const command of ['skipIntro', 'start', 'next', 'next', 'next'] as const) state = step(state, { type: command }, host, pack);
+  for (const command of ['skipIntro', 'start', 'next', 'next', 'next'] as const) state = step(state, { type: command, ...(command === 'start' ? { enabled: false } : {}) }, host, pack);
   return state;
 }
 function open(state = ready(), pack = rehearsalScenario, now = 1000) {
@@ -61,6 +61,35 @@ describe('content contract and validation', () => {
 });
 
 describe('preparation and audio handshake', () => {
+  it('starts the automatic live show once and waits for all three ready teams', () => {
+    let state=createGame(rehearsalScenario,'live','single-start');
+    expect(state.settings.autopilot).toBe(true); expect(step(state,{type:'tick'},admin,rehearsalScenario,500000)).toBe(state);
+    state.deadline=1; // A restored legacy intro deadline must not skip the rules.
+    state=step(state,{type:'start'}); expect(state.phase).toBe('lobby'); expect(state.startedAt).toBe(1000);
+    expect(state.deadline).toBeNull();
+    for(const id of ['polar','citrus'])state=step(state,{type:'ready',teamId:id}); expect(state.phase).toBe('lobby');
+    state=step(state,{type:'ready',teamId:'midnight'}); expect(state.phase).toBe('rules'); expect(state.deadline).toBe(13000);
+    state=step(state,{type:'tick'},admin,rehearsalScenario,13000); expect(state.phase).toBe('countdown');
+  });
+  it('waits for the actual audio end before timing the next clue and ignores repeated end events', () => {
+    const pack=structuredClone(rehearsalScenario); pack.settings.answerSeconds=3; pack.rounds[0].questions[0].durations=[12,18];
+    let state=ready(pack); state=step(state,{type:'autopilot',enabled:true},host,pack); state=open(state,pack,2000);
+    expect(state.phase).toBe('buzz-open'); expect(state.audioEndedAt).toBeNull();
+    expect(step(state,{type:'tick'},admin,pack,8000)).toBe(state);
+    state=step(state,{type:'audioEnded'},tv,pack,14000); expect(state.deadline).toBe(17000);
+    expect(step(state,{type:'audioEnded'},tv,pack,15000)).toBe(state);
+    state=step(state,{type:'tick'},admin,pack,17000); expect(state.phase).toBe('question-ready'); expect(state.hintIndex).toBe(1);
+  });
+  it('stops on missing audio completion and resumes safely with one command', () => {
+    let state=step(ready(),{type:'autopilot',enabled:true}); state=open(state);
+    state=step(state,{type:'tick'},admin,rehearsalScenario,state.deadline!); expect(state.phase).toBe('technical-pause'); expect(state.settings.autopilot).toBe(false);
+    const cue=state.audioCueId; state=step(state,{type:'resume'}); expect(state.phase).toBe('question-ready'); expect(state.settings.autopilot).toBe(true); expect(state.audioCueId).not.toBe(cue);
+  });
+  it('can confirm a fresh answer cue directly in reveal without opening buzzers',()=>{
+    let state=ready();Object.assign(state,{phase:'reveal',resolved:true,audioStartedAt:null,audioEndedAt:null,audioCueId:'direct-answer-cue'});state.settings.autopilot=true;
+    expect(step(state,{type:'audioClaim',cueId:'direct-answer-cue'},tv)).toBe(state);state=step(state,{type:'audioReady',cueId:'direct-answer-cue'},tv);
+    expect(state.phase).toBe('reveal');expect(state.audioStartedAt).toBe(1000);expect(state.audioEndedAt).toBeNull();expect(state.teams.map(t=>t.score)).toEqual([0,0,0]);expect(code(()=>step(state,{type:'buzz'},captain()))).toBe('INVALID_PHASE');
+  });
   it('starts with three distinct teams and a stable question-ready cue', () => {
     const state = ready(); expect(state.phase).toBe('question-ready');
     expect(state.teams.map(t => t.id)).toEqual(['polar', 'citrus', 'midnight']);
@@ -69,7 +98,7 @@ describe('preparation and audio handshake', () => {
   });
   it('requires all live teams to declare ready', () => {
     let state = createGame(defaultScenario, 'live', 'live'); state = step(state, { type: 'skipIntro' }, host, defaultScenario);
-    expect(code(() => step(state, { type: 'start' }, host, defaultScenario))).toBe('TEAMS_NOT_READY');
+    expect(code(() => step(state, { type: 'start', enabled: false }, host, defaultScenario))).toBe('TEAMS_NOT_READY');
     for (const team of state.teams) state = step(state, { type: 'ready', teamId: team.id }, host, defaultScenario);
     expect(step(state, { type: 'start' }, host, defaultScenario).phase).toBe('rules');
   });
@@ -81,11 +110,12 @@ describe('preparation and audio handshake', () => {
     state = step(state, { type: 'audioReady' }, tv); expect(state.phase).toBe('buzz-open');
   });
   it('blocks absent live audio but permits real text questions', () => {
-    let state = ready(defaultScenario); state.mode = 'live';
-    state = step(state, { type: 'audioReady' }, tv, defaultScenario);
-    expect(code(() => step(state, { type: 'play' }, host, defaultScenario))).toBe('MEDIA_MISSING');
+    const pack = privateFixture(); pack.rounds[0].questions[0].mediaId = null;
+    let state = ready(pack); state.mode = 'live';
+    state = step(state, { type: 'audioReady' }, tv, pack);
+    expect(code(() => step(state, { type: 'play' }, host, pack))).toBe('MEDIA_MISSING');
     state.roundIndex = 2; state.questionIndex = 0;
-    expect(step(state, { type: 'play' }, host, defaultScenario).phase).toBe('buzz-open');
+    expect(step(state, { type: 'play' }, host, pack).phase).toBe('buzz-open');
   });
   it('keeps buzzers open after the short fragment ends', () => {
     const state = step(open(), { type: 'audioEnded' }, tv);
@@ -130,7 +160,7 @@ describe('authoritative buzzer and scoring', () => {
   });
   it('advances to the next hint after all eligible teams are wrong', () => {
     let state = open();
-    for (const teamId of ['polar', 'citrus', 'midnight']) { state = step(state, { type: 'buzz' }, captain(teamId)); state = step(state, { type: 'answer', correct: false }); state = step(state, { type: 'next' }); }
+    for (const teamId of ['polar', 'citrus', 'midnight']) { state = step(state, { type: 'buzz' }, captain(teamId)); state = step(state, { type: 'answer', correct: false }); if(teamId!=='midnight')state = step(state, { type: 'next' }); }
     expect(state.phase).toBe('question-ready'); expect(state.hintIndex).toBe(1); expect(state.blockedTeamIds).toEqual([]);
   });
   it('replays a scored question by reversing its exact award first', () => {
@@ -138,6 +168,21 @@ describe('authoritative buzzer and scoring', () => {
     state = step(state, { type: 'buzz' }, captain()); state = step(state, { type: 'answer', correct: true });
     state = step(state, { type: 'replay' }); expect(state.teams[0]!.score).toBe(0); expect(state.teams[0]!.correctAnswers).toBe(0);
     expect(state.questionScores).toEqual({}); expect(state.phase).toBe('question-ready');
+  });
+  it('reveals immediately when every team misses the final clue', () => {
+    let state=open();
+    for(let hint=0;hint<5;hint++){
+      for(const id of ['polar','citrus','midnight']){state=step(state,{type:'buzz'},captain(id));state=step(state,{type:'answer',correct:false});if(id!=='midnight')state=step(state,{type:'next'});}
+      if(hint<4){expect(state.phase).toBe('question-ready');expect(state.hintIndex).toBe(hint+1);state=open(state);}
+    }
+    expect(state.phase).toBe('reveal');expect(state.resolved).toBe(true);expect(state.teams.map(t=>t.wrongAnswers)).toEqual([5,5,5]);expect(state.teams.map(t=>t.score)).toEqual([0,0,0]);
+  });
+  it('holds a separate question leaderboard with starting scores before preparing the next question', () => {
+    let state=open();state.goldenQuestionId=null;state=step(state,{type:'buzz'},captain());state=step(state,{type:'answer',correct:true});
+    state=step(state,{type:'next'});expect(state.phase).toBe('reveal');state=step(state,{type:'next'});expect(state.phase).toBe('question-results');
+    expect(state.questionStartScores).toEqual({polar:0,citrus:0,midnight:0});expect(state.teams[0].score).toBe(5);expect(viewFor(state,rehearsalScenario,tv,health).questionStartScores?.polar).toBe(0);
+    state=step(state,{type:'autopilot',enabled:true},host,rehearsalScenario,2000);expect(state.deadline).toBe(8000);expect(step(state,{type:'tick'},admin,rehearsalScenario,7999)).toBe(state);
+    state=step(state,{type:'tick'},admin,rehearsalScenario,8000);expect(state.phase).toBe('question-ready');expect(state.questionIndex).toBe(1);expect(state.questionStartScores?.polar).toBe(5);
   });
   it('supports emergency manual buzz without a TV or phone', () => {
     const state = step(ready(), { type: 'buzz', teamId: 'midnight' });
@@ -245,12 +290,12 @@ describe('pause, control and finish', () => {
     expect(code(() => step(state, { type: 'ability', ability: 'double' }, captain()))).toBe('ABILITY_DISABLED');
     expect(calculatePoints(state, rehearsalScenario, 'polar')).toBe(1);
     state = step(state, { type: 'buzz' }, captain()); state = step(state, { type: 'answer', correct: true });
-    state = step(state, { type: 'next' }); state = step(state, { type: 'next' });
+    state = step(state, { type: 'next' }); state = step(state, { type: 'next' }); expect(state.phase).toBe('question-results'); state=step(state,{type:'next'});
     expect(state.phase).toBe('final-countdown'); expect(state.winnerIds).toEqual(['polar']);
   });
   it('preserves a shared win if all three tie-breakers remain unresolved', () => {
     let state = step(ready(), { type: 'finale' }); state = step(state, { type: 'next' });
-    for (let i=0; i<3; i++) { state = step(state, { type: 'reveal' }); state = step(state, { type: 'next' }); }
+    for (let i=0; i<3; i++) { state = step(state, { type: 'reveal' }); state = step(state, { type: 'next' }); expect(state.phase).toBe('question-results'); state=step(state,{type:'next'}); }
     expect(state.phase).toBe('final-countdown'); expect(state.winnerIds).toEqual(['polar', 'citrus', 'midnight']);
   });
   it('requires admin role for reset and leaves the original state unchanged', () => {
@@ -263,7 +308,7 @@ describe('pause, control and finish', () => {
     let answered = 0;
     for (let guard=0; guard<400 && state.phase !== 'results'; guard++) {
       if (state.phase === 'intro') state = step(state, { type: 'skipIntro' });
-      else if (state.phase === 'lobby') state = step(state, { type: 'start' });
+      else if (state.phase === 'lobby') state = step(state, { type: 'start', enabled: false });
       else if (state.phase === 'question-ready') {
         if (currentQuestion(state, rehearsalScenario)?.kind !== 'quote') state = step(state, { type: 'audioReady' }, tv);
         state = step(state, { type: 'play' });
@@ -281,8 +326,11 @@ describe('pause, control and finish', () => {
     state = step(state, { type: 'buzz' }, captain());
     expect(step(state, { type: 'tick' }, admin, rehearsalScenario, 1e9)).toBe(state);
     state = step(state, { type: 'answer', correct: true }); expect(state.deadline).not.toBeNull();
-    state = step(state, { type: 'tick' }, admin, rehearsalScenario, 100000); expect(state.phase).toBe('reveal');
-    state = step(state, { type: 'tick' }, admin, rehearsalScenario, 200000); expect(state.phase).toBe('question-ready');
+    state = step(state, { type: 'tick' }, admin, rehearsalScenario, 100000); expect(state.phase).toBe('playing');
+    state = step(state, { type: 'audioReady' }, tv, rehearsalScenario, 100001); expect(state.phase).toBe('reveal');
+    state = step(state, { type: 'audioEnded' }, tv, rehearsalScenario, 100002);
+    state = step(state, { type: 'tick' }, admin, rehearsalScenario, 200000); expect(state.phase).toBe('question-results');
+    state = step(state, { type: 'tick' }, admin, rehearsalScenario, 300000); expect(state.phase).toBe('question-ready');
     expect(state.questionIndex).toBe(1);
   });
   it('ignores a stale audio acknowledgement from the previous prepared clip', () => {

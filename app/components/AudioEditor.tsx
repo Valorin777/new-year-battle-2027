@@ -24,7 +24,7 @@ export default function AudioEditor({
   const [status, setStatus] = useState("Декодирование записи…");
   const [duration, setDuration] = useState(media.duration || 0);
   const [start, setStart] = useState(question?.start || 0);
-  const [length, setLength] = useState(question?.durations[0] || 0.5);
+  const [length, setLength] = useState(question?.durations[0] || 3);
   const [rate, setRate] = useState(question?.playbackRate || 1);
   const [volume, setVolume] = useState(question?.volume ?? 1);
   const [zoom, setZoom] = useState(1);
@@ -89,7 +89,7 @@ export default function AudioEditor({
   useEffect(() => {
     stop();
     setStart(question?.start || 0);
-    setLength(question?.durations[0] || 0.5);
+    setLength(question?.durations[0] || 3);
     setRate(question?.playbackRate || 1);
     setVolume(question?.volume ?? 1);
     setPan(null);
@@ -507,7 +507,7 @@ export default function AudioEditor({
           {playing ? "■ Остановить" : "▶ Прослушать"}
         </button>
         <div className="production-clip-buttons" aria-label="Длина подсказки">
-          {[0.5, 1, 2, 4, 8].map((seconds) => (
+          {(question?.durations || [3, 5, 8, 12, 18]).map((seconds) => (
             <button
               key={seconds}
               aria-pressed={length === seconds}

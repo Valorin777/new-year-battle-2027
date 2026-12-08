@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Actor,
+  AuthSession,
   GameView,
   MediaRecord,
   Question,
@@ -23,6 +24,7 @@ import {
   seconds,
 } from "../lib/russian";
 import { randomId } from "../../shared/id";
+import { isCloudServer } from "../lib/backend";
 
 interface Props {
   client: ShowClient;
@@ -113,7 +115,7 @@ function newQuestion(): Question {
     joker: "",
     mediaId: null,
     start: 0,
-    durations: [0.5, 1, 2, 4, 8],
+    durations: [3, 5, 8, 12, 18],
     playbackRate: 1,
     volume: 1,
     enabled: true,
@@ -132,13 +134,17 @@ function newRound(): Round {
       "Узнали — нажмите буззер и ответьте вслух.",
       "Чем раньше ответ, тем больше баллов.",
     ],
-    hostNotes: "Объясните формат, затем запустите первое задание.",
+    hostNotes: "Правила и первое задание запускаются автоматически. Ведущий принимает устные ответы.",
     multiplier: 1,
     questions: [newQuestion()],
   };
 }
 
 export default function Admin({ client, view, actor }: Props) {
+  const cloud = isCloudServer(client.getServerUrl());
+  const [advanced, setAdvanced] = useState(false);
+  const [setupStep, setSetupStep] = useState(1);
+  const [setupBusy, setSetupBusy] = useState(false);
   const [section, setSection] = useState<Section>("overview");
   const [scenario, setScenario] = useState<Scenario | null>(
     view?.scenario || null,
@@ -515,7 +521,9 @@ export default function Admin({ client, view, actor }: Props) {
         "new-year-battle-scenario.json",
       );
       notify(
-        "Сценарий экспортирован без медиа. Для записей используйте полный медиапакет.",
+        cloud
+          ? "Сценарий сохранён. Музыка хранится отдельно."
+          : "Сценарий экспортирован без медиа. Для записей используйте полный медиапакет.",
       );
     } catch (e) {
       notify(
@@ -524,12 +532,207 @@ export default function Admin({ client, view, actor }: Props) {
       );
     }
   };
+  const setupUpload = async (files: FileList | File[], targetId?: string) => {
+    if (!files.length || !scenario) return;
+    setSetupBusy(true);
+    let audioContext: AudioContext | null = null;
+    try {
+      const assignments = new Map<string, string>();
+      const audioQuestions = scenario.rounds
+        .flatMap((r) => r.questions)
+        .filter((q) => q.enabled && (q.kind !== "quote" || q.mediaId));
+      const used = new Set<string>();
+      for (const file of Array.from(files)) {
+        setUploading(file.name);
+        if (file.size > 96 * 1024 * 1024)
+          throw new Error(`Файл «${file.name}» больше 96 МБ.`);
+        const form = new FormData();
+        form.append("file", file);
+        let record = await client.request<MediaRecord>("/api/admin/media", {
+          method: "POST",
+          body: form,
+        });
+        setMedia((list) => [...list, record]);
+        if (record.kind !== "audio")
+          throw new Error("Для музыкальных заданий выберите аудиозаписи.");
+        audioContext ??= new AudioContext();
+        const decoded = await audioContext.decodeAudioData(
+          await file.arrayBuffer(),
+        );
+        if (decoded.length * decoded.numberOfChannels * 4 > 192 * 1024 * 1024)
+          throw new Error(
+            "Эта запись слишком длинная. Выберите более короткий файл.",
+          );
+        const channels = Array.from(
+          { length: decoded.numberOfChannels },
+          (_, i) => decoded.getChannelData(i),
+        );
+        const channel = channels[0],
+          bins = Math.min(800, channel.length);
+        const peaks = Array.from({ length: bins }, (_, i) => {
+          let peak = 0;
+          for (
+            let j = Math.floor((i * channel.length) / bins);
+            j < Math.floor(((i + 1) * channel.length) / bins);
+            j++
+          )
+            for (const data of channels)
+              peak = Math.max(peak, Math.abs(data[j]));
+          return peak;
+        });
+        record = await client.request<MediaRecord>(
+          `/api/admin/media/${encodeURIComponent(record.id)}`,
+          {
+            method: "PATCH",
+            ...json({ duration: decoded.duration, peaks, valid: true }),
+          },
+        );
+        setMedia((list) =>
+          list.map((item) => (item.id === record.id ? record : item)),
+        );
+        const matched =
+          targetId && files.length === 1
+            ? audioQuestions.find((q) => q.id === targetId)
+            : matchUploadQuestion(
+                file.name,
+                audioQuestions.filter((q) => !used.has(q.id)),
+                audioQuestions,
+              );
+        if (matched) {
+          assignments.set(matched.id, record.id);
+          used.add(matched.id);
+        }
+      }
+      if (assignments.size) {
+        const current = await client.request<Scenario>("/api/admin/scenario");
+        for (const round of current.rounds)
+          for (const q of round.questions)
+            if (assignments.has(q.id)) q.mediaId = assignments.get(q.id)!;
+        const result = await client.request<Scenario>("/api/admin/scenario", {
+          method: "PUT",
+          ...json({
+            scenario: current,
+            expectedRevision: client.getView()?.revision,
+          }),
+        });
+        setScenario(result);
+        setDirty(false);
+      }
+      notify(
+        assignments.size === files.length
+          ? "Музыка добавлена. Можно идти дальше."
+          : "Файлы загружены. Для остальных записей выберите задание в списке ниже.",
+      );
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Не удалось добавить музыку.",
+        true,
+      );
+    } finally {
+      setUploading("");
+      setSetupBusy(false);
+      await audioContext?.close();
+    }
+  };
+  const setupAssign = async (questionId: string, mediaId: string) => {
+    if (!scenario || !questionId) return;
+    try {
+      const copy = structuredClone(scenario);
+      for (const round of copy.rounds)
+        for (const q of round.questions)
+          if (q.id === questionId) q.mediaId = mediaId;
+      await save(copy);
+    } catch {
+      /* save already explains the problem. */
+    }
+  };
+  const setupOpenTV = async () => {
+    const tab = window.open("about:blank", "_blank");
+    try {
+      const session = await client.request<AuthSession>("/api/tv-session", {
+        method: "POST",
+      });
+      const url = new URL(
+        view?.health.serverUrl || client.getServerUrl() || location.href,
+      );
+      url.hash = `/tv?token=${encodeURIComponent(session.token)}&server=${encodeURIComponent(client.getServerUrl())}`;
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url.href;
+      } else notify("Разрешите новую вкладку, чтобы открыть телевизор.", true);
+    } catch (error) {
+      tab?.close();
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Не удалось открыть телевизор.",
+        true,
+      );
+    }
+  };
+  const setupStart = async () => {
+    if (view && !["intro", "lobby"].includes(view.phase)) {
+      location.hash = "/host";
+      return;
+    }
+    setSetupBusy(true);
+    try {
+      const result = await client.command({ type: "start" });
+      if (!result.ok) throw new Error(result.error || "Не удалось начать шоу.");
+      location.hash = "/host";
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Не удалось начать шоу.",
+        true,
+      );
+    } finally {
+      setSetupBusy(false);
+    }
+  };
   if (!view || !actor || actor.role !== "admin")
     return (
       <ProductionEmpty title="Подготовка доступна администратору">
         Для редактирования сценария и файлов войдите с кодом администратора. У
         ведущего отдельный оперативный пульт.
       </ProductionEmpty>
+    );
+  if (!advanced && scenario)
+    return (
+      <SimpleSetup
+        client={client}
+        view={view}
+        scenario={scenario}
+        media={media}
+        step={setupStep}
+        onStep={setSetupStep}
+        busy={setupBusy || saving}
+        uploading={uploading}
+        notice={notice}
+        hasError={hasError}
+        onUpload={setupUpload}
+        onAssign={setupAssign}
+        onOpenTV={setupOpenTV}
+        onStart={setupStart}
+        onAdvanced={() => setAdvanced(true)}
+        onTeam={async (teamId, name) => {
+          try {
+            const result = await client.command({
+              type: "setTeam",
+              teamId,
+              name,
+            });
+            if (!result.ok)
+              notify(result.error || "Название не сохранилось.", true);
+          } catch (error) {
+            notify(
+              error instanceof Error
+                ? error.message
+                : "Название не сохранилось.",
+              true,
+            );
+          }
+        }}
+      />
     );
   if (section === "live")
     return (
@@ -553,9 +756,7 @@ export default function Admin({ client, view, actor }: Props) {
           {isReady(question)
             ? question.kind === "quote" && !question.mediaId
               ? "Текст готов к показу"
-              : view.mode === "rehearsal" && !question.mediaId
-                ? "Оригинальный тестовый сигнал"
-                : "Запись и диапазон проверены"
+              : "Запись и диапазон проверены"
             : question.kind === "quote" && !question.phrase?.trim()
               ? "Добавьте текст фразы"
               : "Проверьте запись и диапазон"}
@@ -605,6 +806,18 @@ export default function Admin({ client, view, actor }: Props) {
       inspector={inspector}
       toolbar={
         <>
+          <button
+            className="production-button"
+            onClick={() => {
+              if (dirty)
+                void save()
+                  .then(() => setAdvanced(false))
+                  .catch(() => undefined);
+              else setAdvanced(false);
+            }}
+          >
+            Простая подготовка
+          </button>
           <span className={`production-save-state ${dirty ? "is-dirty" : ""}`}>
             {saving ? "Сохранение…" : dirty ? "Черновик" : "Сохранено"}
           </span>
@@ -705,8 +918,8 @@ export default function Admin({ client, view, actor }: Props) {
                       : "Соберём шоу без сюрпризов."}
                   </h2>
                   <p>
-                    Сначала записи и правила. Затем короткая репетиция. В эфире
-                    останется только вести игру.
+                    Проверьте записи и подключите большой экран. Дальше шоу идёт
+                    автоматически — вы только принимаете ответы.
                   </p>
                 </div>
                 <div className="production-readiness-count">
@@ -757,8 +970,8 @@ export default function Admin({ client, view, actor }: Props) {
                 <section className="production-panel">
                   <div className="production-section-heading">
                     <h2>Пять шагов до гостей</h2>
-                    <a className="production-text-link" href="#/rehearsal">
-                      Открыть репетицию
+                    <a className="production-text-link" href="#/host">
+                      Открыть игру
                     </a>
                   </div>
                   <ol className="production-checklist">
@@ -786,7 +999,7 @@ export default function Admin({ client, view, actor }: Props) {
                       <div>
                         <strong>Проверить начала фрагментов</strong>
                         <p>
-                          Прослушайте 0,5 / 1 / 2 / 4 / 8 секунд. На каждом
+                          Прослушайте 3 / 5 / 8 / 12 / 18 секунд. На каждом
                           уровне должно быть что угадывать.
                         </p>
                         <button
@@ -821,8 +1034,8 @@ export default function Admin({ client, view, actor }: Props) {
                       <div>
                         <strong>Проверить три телефона</strong>
                         <p>
-                          В одной сети Wi-Fi нажмите по очереди и одновременно.
-                          Проверьте переподключение.
+                          Подключите три команды. Их готовность и связь видны в
+                          пульте.
                         </p>
                       </div>
                     </li>
@@ -1201,7 +1414,7 @@ export default function Admin({ client, view, actor }: Props) {
                         Длительность представления, секунды
                         <input
                           type="number"
-                          min="1"
+                          min="2"
                           max="60"
                           step="1"
                           value={round.introSeconds ?? 7}
@@ -1212,8 +1425,8 @@ export default function Admin({ client, view, actor }: Props) {
                               );
                               if (r)
                                 r.introSeconds = Math.max(
-                                  1,
-                                  Math.min(60, Number(event.target.value) || 1),
+                                  2,
+                                  Math.min(60, Number(event.target.value) || 2),
                                 );
                             })
                           }
@@ -1455,8 +1668,8 @@ export default function Admin({ client, view, actor }: Props) {
                           ))}
                         </div>
                         <small>
-                          Возрастающие значения. По умолчанию: 0,5 / 1 / 2 / 4 /
-                          8.
+                          Возрастающие значения. По умолчанию: 3 / 5 / 8 / 12 /
+                          18.
                         </small>
                       </div>
                       <div className="full production-field">
@@ -1776,7 +1989,7 @@ export default function Admin({ client, view, actor }: Props) {
                           <input
                             aria-label={`Длительность представления раунда ${r.title}`}
                             type="number"
-                            min="1"
+                            min="2"
                             max="60"
                             value={r.introSeconds ?? 7}
                             onChange={(event) =>
@@ -1786,10 +1999,10 @@ export default function Admin({ client, view, actor }: Props) {
                                 );
                                 if (round)
                                   round.introSeconds = Math.max(
-                                    1,
+                                    2,
                                     Math.min(
                                       60,
-                                      Number(event.target.value) || 1,
+                                      Number(event.target.value) || 2,
                                     ),
                                   );
                               })
@@ -2510,14 +2723,14 @@ export default function Admin({ client, view, actor }: Props) {
               <section className="production-panel">
                 <h2>Перенести шоу на другой ноутбук</h2>
                 <p className="production-help">
-                  JSON содержит сценарий и настройки. Полный ZIP дополнительно
-                  включает медиатеку. Не публикуйте пакет с личными записями в
-                  открытом доступе.
+                  {cloud
+                    ? "JSON сохраняет сценарий и настройки. Музыкальные записи хранятся отдельно."
+                    : "JSON содержит сценарий и настройки. Полный ZIP дополнительно включает медиатеку. Не публикуйте пакет с личными записями в открытом доступе."}
                 </p>
                 <p className="production-help">
-                  Для переноса текущего счёта и хода игры сохраните ещё и игру
-                  JSON. На другом компьютере сначала импортируйте ZIP с
-                  записями, затем восстановите игру JSON.
+                  {cloud
+                    ? "Для сохранения текущего счёта и хода выберите «Сохранить игру JSON»."
+                    : "Для переноса текущего счёта и хода игры сохраните ещё и игру JSON. На другом компьютере сначала импортируйте ZIP с записями, затем восстановите игру JSON."}
                 </p>
                 <div className="production-export-actions">
                   <button
@@ -2534,7 +2747,9 @@ export default function Admin({ client, view, actor }: Props) {
                           "new-year-battle-saved-game.json",
                         );
                         notify(
-                          "Игра сохранена: сценарий, счёт и текущий ход. Медиа переносятся отдельным ZIP-пакетом.",
+                          cloud
+                            ? "Игра сохранена: сценарий, счёт и текущий ход."
+                            : "Игра сохранена: сценарий, счёт и текущий ход. Медиа переносятся отдельным ZIP-пакетом.",
                         );
                       } catch (error) {
                         notify(
@@ -2566,32 +2781,36 @@ export default function Admin({ client, view, actor }: Props) {
                   >
                     Импортировать сценарий JSON
                   </button>
-                  <button
-                    className="production-button primary"
-                    onClick={async () => {
-                      try {
-                        const blob =
-                          await client.request<Blob>("/api/admin/package");
-                        download(blob, "new-year-battle-media.zip");
-                        notify("Медиапакет экспортирован.");
-                      } catch (e) {
-                        notify(
-                          e instanceof Error
-                            ? e.message
-                            : "Пакет не экспортирован.",
-                          true,
-                        );
-                      }
-                    }}
-                  >
-                    Скачать полный медиапакет ZIP
-                  </button>
-                  <button
-                    className="production-button"
-                    onClick={() => packageInput.current?.click()}
-                  >
-                    Импортировать медиапакет ZIP
-                  </button>
+                  {!cloud && (
+                    <>
+                      <button
+                        className="production-button primary"
+                        onClick={async () => {
+                          try {
+                            const blob =
+                              await client.request<Blob>("/api/admin/package");
+                            download(blob, "new-year-battle-media.zip");
+                            notify("Медиапакет экспортирован.");
+                          } catch (e) {
+                            notify(
+                              e instanceof Error
+                                ? e.message
+                                : "Пакет не экспортирован.",
+                              true,
+                            );
+                          }
+                        }}
+                      >
+                        Скачать полный медиапакет ZIP
+                      </button>
+                      <button
+                        className="production-button"
+                        onClick={() => packageInput.current?.click()}
+                      >
+                        Импортировать медиапакет ZIP
+                      </button>
+                    </>
+                  )}
                 </div>
                 <input
                   hidden
@@ -2645,43 +2864,46 @@ export default function Admin({ client, view, actor }: Props) {
                     void importScenario(event.target.files?.[0])
                   }
                 />
-                <input
-                  hidden
-                  ref={packageInput}
-                  type="file"
-                  accept="application/zip,.zip"
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    if (
-                      !confirm(
-                        "Импортировать полный медиапакет? Сценарий будет заменён. Текущие записи сохранятся, если они не заменяются пакетом.",
-                      )
-                    ) {
-                      event.currentTarget.value = "";
-                      return;
-                    }
-                    const form = new FormData();
-                    form.append("file", file);
-                    try {
-                      await client.request("/api/admin/package", {
-                        method: "POST",
-                        body: form,
-                      });
-                      await refresh();
-                      notify("Медиапакет проверен и импортирован.");
-                    } catch (e) {
-                      notify(
-                        e instanceof Error
-                          ? e.message
-                          : "Медиапакет не импортирован.",
-                        true,
-                      );
-                    } finally {
-                      if (packageInput.current) packageInput.current.value = "";
-                    }
-                  }}
-                />
+                {!cloud && (
+                  <input
+                    hidden
+                    ref={packageInput}
+                    type="file"
+                    accept="application/zip,.zip"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (
+                        !confirm(
+                          "Импортировать полный медиапакет? Сценарий будет заменён. Текущие записи сохранятся, если они не заменяются пакетом.",
+                        )
+                      ) {
+                        event.currentTarget.value = "";
+                        return;
+                      }
+                      const form = new FormData();
+                      form.append("file", file);
+                      try {
+                        await client.request("/api/admin/package", {
+                          method: "POST",
+                          body: form,
+                        });
+                        await refresh();
+                        notify("Медиапакет проверен и импортирован.");
+                      } catch (e) {
+                        notify(
+                          e instanceof Error
+                            ? e.message
+                            : "Медиапакет не импортирован.",
+                          true,
+                        );
+                      } finally {
+                        if (packageInput.current)
+                          packageInput.current.value = "";
+                      }
+                    }}
+                  />
+                )}
               </section>
               <section className="production-panel full">
                 <h2>История мероприятий</h2>
@@ -3084,4 +3306,452 @@ function editorProblem(scenario: Scenario): string | null {
       return `В задании «${q.label}» длительности должны быть положительными и возрастать.`;
   }
   return null;
+}
+
+function matchUploadQuestion(
+  name: string,
+  candidates: Question[],
+  ordered: Question[],
+) {
+  const normalized = (text: string) =>
+    text
+      .toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .replace(/\.[a-z0-9]{2,5}$/i, "")
+      .replace(/[^a-zа-я0-9]+/g, " ")
+      .trim();
+  const number = name.match(/^\s*0*(\d{1,2})[\s._-]/);
+  if (number) {
+    const q = ordered[Number(number[1]) - 1];
+    if (q && candidates.some((item) => item.id === q.id)) return q;
+  }
+  const file = normalized(name);
+  const ranked = candidates
+    .map((q) => ({
+      q,
+      score: Math.max(
+        ...[q.answer, ...q.alternatives].map((answer) => {
+          const part = normalized(answer);
+          return part.length >= 4 && file.includes(part) ? part.length : 0;
+        }),
+      ),
+    }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
+  return ranked[0] && (!ranked[1] || ranked[0].score > ranked[1].score)
+    ? ranked[0].q
+    : undefined;
+}
+
+function SimpleSetup({
+  client,
+  view,
+  scenario,
+  media,
+  step,
+  onStep,
+  busy,
+  uploading,
+  notice,
+  hasError,
+  onUpload,
+  onAssign,
+  onOpenTV,
+  onStart,
+  onAdvanced,
+  onTeam,
+}: {
+  client: ShowClient;
+  view: GameView;
+  scenario: Scenario;
+  media: MediaRecord[];
+  step: number;
+  onStep: (step: number) => void;
+  busy: boolean;
+  uploading: string;
+  notice: string;
+  hasError: boolean;
+  onUpload: (files: FileList | File[], targetId?: string) => Promise<void>;
+  onAssign: (questionId: string, mediaId: string) => Promise<void>;
+  onOpenTV: () => Promise<void>;
+  onStart: () => Promise<void>;
+  onAdvanced: () => void;
+  onTeam: (teamId: string, name: string) => Promise<void>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [target, setTarget] = useState<string>();
+  const entries = scenario.rounds.flatMap((round) =>
+    round.questions
+      .filter((q) => q.enabled && (q.kind !== "quote" || Boolean(q.mediaId)))
+      .map((question) => ({ round, question })),
+  );
+  const ready = (q: Question) =>
+    readyQuestion(q, media, view.mode === "rehearsal");
+  const missing = entries.filter(({ question }) => !ready(question));
+  const assigned = new Set(
+    [
+      ...scenario.rounds.flatMap((r) => r.questions),
+      ...scenario.reserves,
+      ...scenario.tieBreakers,
+    ].map((q) => q.mediaId),
+  );
+  const unassigned = media.filter(
+    (item) => item.kind === "audio" && !assigned.has(item.id),
+  );
+  const join = new URL(view.health.serverUrl || location.href.split("#")[0]);
+  const joinParams = new URLSearchParams({ server: client.getServerUrl() });
+  if (view.health.joinCode) joinParams.set("code", view.health.joinCode);
+  join.hash = `/join?${joinParams}`;
+  const choose = (questionId?: string) => {
+    setTarget(questionId);
+    if (input.current) {
+      input.current.multiple = !questionId;
+      input.current.click();
+    }
+  };
+  const list = (items: typeof entries) => (
+    <div className="simple-music-list">
+      {items.map(({ round, question }) => {
+        const index = entries.findIndex(
+          (entry) => entry.question.id === question.id,
+        );
+        const record = media.find((item) => item.id === question.mediaId);
+        return (
+          <div key={question.id} className={ready(question) ? "is-ready" : ""}>
+            <span className="simple-track-number">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <div>
+              <small>{round.title}</small>
+              <strong>{question.answer}</strong>
+              {record && (
+                <small className="simple-file-name">{record.name}</small>
+              )}
+            </div>
+            <div className="simple-track-actions">
+              <select
+                aria-label={`Запись для задания ${index + 1}`}
+                value={question.mediaId || ""}
+                disabled={busy}
+                onChange={(event) =>
+                  void onAssign(question.id, event.target.value)
+                }
+              >
+                <option value="">Выбрать запись</option>
+                {media
+                  .filter((item) => item.kind === "audio")
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
+              <button disabled={busy} onClick={() => choose(question.id)}>
+                {ready(question) ? "Заменить" : "Добавить"}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <main className="simple-setup" aria-labelledby="simple-setup-title">
+      <header className="simple-setup-header">
+        <div>
+          <span className="simple-eyebrow">Ёлки, это баттл!</span>
+          <h1 id="simple-setup-title">Подготовим вечер</h1>
+        </div>
+        <button className="simple-link-button" onClick={onAdvanced}>
+          Расширенные настройки
+        </button>
+      </header>
+      <nav className="simple-setup-steps" aria-label="Три шага подготовки">
+        {["Команды", "Музыка", "Начать"].map((title, index) => (
+          <button
+            key={title}
+            aria-current={step === index + 1 ? "step" : undefined}
+            onClick={() => onStep(index + 1)}
+          >
+            <b>{index + 1}</b>
+            <span>{title}</span>
+          </button>
+        ))}
+      </nav>
+      {notice && (
+        <p
+          className={
+            hasError
+              ? "simple-error simple-setup-notice"
+              : "simple-setup-notice"
+          }
+          role="status"
+        >
+          {notice}
+        </p>
+      )}
+      <section className="simple-setup-card">
+        {step === 1 && (
+          <>
+            <div className="simple-step-intro">
+              <span className="simple-eyebrow">Шаг 1 из 3</span>
+              <h2>Команды уже есть</h2>
+              <p>Оставьте эти названия или придумайте свои.</p>
+            </div>
+            <div className="simple-setup-team-grid">
+              {view.teams.map((team) => (
+                <label key={team.id}>
+                  <span
+                    className="simple-team-dot"
+                    style={{ background: team.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="simple-eyebrow">Название команды</span>
+                  <input
+                    aria-label={`Название команды ${team.name}`}
+                    defaultValue={team.name}
+                    maxLength={32}
+                    onBlur={(event) => {
+                      const name = event.target.value.trim();
+                      if (name.length >= 2 && name !== team.name)
+                        void onTeam(team.id, name);
+                      else if (name.length < 2) event.target.value = team.name;
+                    }}
+                  />
+                  <small>
+                    {team.ready
+                      ? "Капитан готов"
+                      : "Капитан подключится по ссылке"}
+                  </small>
+                </label>
+              ))}
+            </div>
+            <div className="simple-invite-line">
+              <a href={join.href} target="_blank" rel="noopener">
+                Открыть ссылку для телефонов ↗
+              </a>
+              {view.health.joinCode && (
+                <span>
+                  Код команд: <strong>{view.health.joinCode}</strong>
+                </span>
+              )}
+            </div>
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <div className="simple-step-intro">
+              <span className="simple-eyebrow">Шаг 2 из 3</span>
+              <h2>{missing.length ? "Добавим музыку" : "Музыка готова"}</h2>
+              <p>
+                {missing.length
+                  ? "Перетащите записи сюда. По названиям или номерам мы подберём задания."
+                  : `${entries.length} записей на месте. Можно переходить к большому экрану.`}
+              </p>
+            </div>
+            <input
+              hidden
+              ref={input}
+              type="file"
+              multiple
+              accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac"
+              onChange={(event) => {
+                const files = event.target.files;
+                if (files?.length) void onUpload(Array.from(files), target);
+                event.target.value = "";
+              }}
+            />
+            {(missing.length > 0 || busy) && (
+              <button
+                className="simple-music-drop"
+                disabled={busy}
+                onClick={() => choose()}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (!busy)
+                    void onUpload(Array.from(event.dataTransfer.files));
+                }}
+              >
+                <span aria-hidden="true">♫</span>
+                <strong>
+                  {busy ? "Добавляем музыку…" : "Перетащить или выбрать записи"}
+                </strong>
+                <small>
+                  {uploading ||
+                    `Можно сразу все файлы. Номера 01–${entries.length} или названия песен помогут найти пары.`}
+                </small>
+              </button>
+            )}
+            {missing.length > 0 ? (
+              <>
+                <div className="simple-music-progress">
+                  <strong>
+                    {entries.length - missing.length} из {entries.length} готовы
+                  </strong>
+                  <span>Осталось добавить: {missing.length}</span>
+                </div>
+                {list(missing)}
+              </>
+            ) : (
+              <div className="simple-ready-banner">
+                <b>✓</b>
+                <div>
+                  <strong>Все записи готовы</strong>
+                  <span>
+                    Файлы проверены, длительности помещаются в запись.
+                  </span>
+                </div>
+              </div>
+            )}
+            {unassigned.length > 0 && (
+              <details className="simple-unassigned" open>
+                <summary>
+                  Выберите задания для {unassigned.length} записей
+                </summary>
+                {unassigned.map((record) => (
+                  <label key={record.id}>
+                    <span>{record.name}</span>
+                    <select
+                      aria-label={`Задание для записи ${record.name}`}
+                      defaultValue=""
+                      disabled={busy}
+                      onChange={(event) => {
+                        if (event.target.value)
+                          void onAssign(event.target.value, record.id);
+                      }}
+                    >
+                      <option value="">Выбрать задание</option>
+                      {entries.map(({ question }, i) => (
+                        <option key={question.id} value={question.id}>
+                          {i + 1}. {question.answer}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </details>
+            )}
+            {missing.length === 0 && (
+              <details className="simple-all-tracks">
+                <summary>Посмотреть или заменить записи</summary>
+                {list(entries)}
+                <button
+                  className="simple-link-button"
+                  onClick={() => choose()}
+                  disabled={busy}
+                >
+                  Добавить другие записи
+                </button>
+              </details>
+            )}
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <div className="simple-step-intro">
+              <span className="simple-eyebrow">Шаг 3 из 3</span>
+              <h2>Большой экран — и начинаем</h2>
+              <p>
+                Откройте ТВ. На нём один раз включите звук — и можно играть.
+              </p>
+            </div>
+            <div className="simple-launch-checks">
+              <div>
+                <span className={!missing.length ? "is-ready" : ""}>
+                  {!missing.length ? "✓" : "♫"}
+                </span>
+                <div>
+                  <strong>
+                    {!missing.length
+                      ? "Музыка готова"
+                      : `Не хватает записей: ${missing.length}`}
+                  </strong>
+                  <small>
+                    {!missing.length
+                      ? `${entries.length} заданий со звуком`
+                      : "Вернитесь ко второму шагу и добавьте файлы."}
+                  </small>
+                </div>
+              </div>
+              <div>
+                <span className={view.health.tvConnected ? "is-ready" : ""}>
+                  {view.health.tvConnected ? "✓" : "▣"}
+                </span>
+                <div>
+                  <strong>
+                    {view.health.tvConnected
+                      ? "ТВ подключён"
+                      : "Откройте телевизор"}
+                  </strong>
+                  <small>Звук должен идти только с большого экрана.</small>
+                </div>
+                <button
+                  className="simple-link-button"
+                  onClick={() => void onOpenTV()}
+                >
+                  Открыть ТВ ↗
+                </button>
+              </div>
+              <div>
+                <span
+                  className={
+                    view.teams.every((team) => team.ready) ? "is-ready" : ""
+                  }
+                >
+                  {view.teams.every((team) => team.ready) ? "✓" : "☻"}
+                </span>
+                <div>
+                  <strong>
+                    Команды: {view.teams.filter((team) => team.ready).length} из
+                    3 готовы
+                  </strong>
+                  <small>
+                    После запуска дождёмся капитанов и начнём автоматически.
+                  </small>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+        <footer className="simple-setup-actions">
+          {step > 1 && (
+            <button
+              className="simple-link-button"
+              disabled={busy}
+              onClick={() => onStep(step - 1)}
+            >
+              Назад
+            </button>
+          )}
+          {step < 3 ? (
+            <button
+              className="simple-main-button"
+              disabled={busy}
+              onClick={() => onStep(step + 1)}
+            >
+              {step === 1 ? "Дальше: музыка" : "Дальше: большой экран"} →
+            </button>
+          ) : (
+            <button
+              className="simple-main-button"
+              disabled={busy || missing.length > 0 || !view.health.tvConnected}
+              onClick={() => void onStart()}
+            >
+              {busy
+                ? "Начинаем…"
+                : ["intro", "lobby"].includes(view.phase)
+                  ? "▶ Начать шоу"
+                  : "Вернуться к игре"}
+            </button>
+          )}
+          {step === 3 && (
+            <span className="simple-control-note">
+              Во время игры от вас нужны только «Верно», «Неверно» и «Пауза».
+            </span>
+          )}
+        </footer>
+      </section>
+    </main>
+  );
 }

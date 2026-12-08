@@ -2,7 +2,7 @@ import type { Question, Scenario, ShowSettings } from '../shared/model';
 
 export const defaultSettings: ShowSettings = {
   answerSeconds: 12, countdownSeconds: 5, breakSeconds: 45, revealSeconds: 5,
-  autopilot: false, lowGraphics: false, motion: 1, abilities: true, golden: true,
+  autopilot: true, lowGraphics: false, motion: 1, abilities: true, golden: true,
   musicVolume: .8, effectsVolume: .45, ambienceVolume: .2, transitionsVolume: .55,
   finaleVolume: .65, durationMinutes: 60,
   holidayActions: [

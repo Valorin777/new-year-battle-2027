@@ -10,7 +10,7 @@ import { TVAudioEngine, type SoundEvent } from '../lib/audio';
 import '../styles/show.css';
 
 type Props = { client: ShowClient; view: GameView | null; actor: Actor | null };
-const phaseSound: Partial<Record<Phase, SoundEvent>> = { intro: 'start', 'round-intro': 'round', answering: 'buzz', correct: 'correct', wrong: 'wrong', winner: 'winner', 'countdown': 'countdown', 'final-countdown': 'countdown', 'buzz-open': 'open' };
+const phaseSound: Partial<Record<Phase, SoundEvent>> = { intro: 'start', 'round-intro': 'round', answering: 'buzz', correct: 'correct', wrong: 'wrong', 'question-results': 'score', winner: 'winner', 'countdown': 'countdown', 'final-countdown': 'countdown', 'buzz-open': 'open' };
 const kindLabels: Record<string, string> = { song: 'Назовите песню', film: 'Назовите фильм', quote: 'Назовите источник фразы', speed: 'Узнайте песню в другом темпе', sound: 'Назовите фильм по звуку', cartoon: 'Назовите мультфильм', game: 'Назовите игру', instrumental: 'Узнайте песню без голоса', voice: 'Назовите фильм по реплике' };
 const previewPhases: Phase[] = ['intro', 'lobby', 'rules', 'round-intro', 'break', 'technical-pause'];
 const n = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
@@ -62,10 +62,10 @@ function IntroScene() {
   </section>;
 }
 function LobbyScene({ view, client }: { view: GameView; client: ShowClient }) {
-  const url = new URL(view.health.serverUrl || client.getServerUrl() || location.origin); url.hash = `/join${view.health.joinCode ? `?code=${encodeURIComponent(view.health.joinCode)}` : ''}`;
+  const url = new URL(view.health.serverUrl || client.getServerUrl() || location.origin); const params = new URLSearchParams({ server: client.getServerUrl() }); if (view.health.joinCode) params.set('code', view.health.joinCode); url.hash = `/join?${params}`;
   const ready = view.teams.filter(t => t.ready).length;
   return <section className="tv-scene tv-lobby" aria-label="Подключение команд">
-    <div className="tv-lobby-copy"><p className="tv-eyeline">Собираем своих</p><h1 data-motion="title">Всем хватит<br/>праздника.</h1><p>Один телефон на команду.<br/>Капитан жмёт, остальные помогают.</p><ol className="tv-join-steps"><li>Сканируйте код</li><li>Выберите команду</li><li>Нажмите «Команда готова»</li></ol><strong className="tv-lobby-ready">{ready === view.teams.length ? 'Все в сборе. Сейчас начнём!' : `Готовы ${ready} из ${view.teams.length} команд`}</strong></div>
+    <div className="tv-lobby-copy"><p className="tv-eyeline">Собираем своих</p><h1 data-motion="title">Всем хватит<br/>праздника.</h1><p>Один телефон на команду.<br/>Капитан жмёт, остальные помогают.</p><ol className="tv-join-steps"><li>Сканируйте код</li><li>Выберите команду</li><li>Введите имя и войдите</li></ol><strong className="tv-lobby-ready">{ready === view.teams.length ? 'Все в сборе. Сейчас начнём!' : `Готовы ${ready} из ${view.teams.length} команд`}</strong></div>
     <div className="tv-lobby-code" data-motion="ticket">{view.mode === 'rehearsal' ? <div className="tv-virtual-team-mark"><SignalMark/><strong>Репетиция</strong><span>Три виртуальные команды.<br/>Телефоны подключаются<br/>в режиме настоящего шоу.</span></div> : <><QR value={url.toString()} size={420}/><strong>Ваша команда ждёт</strong><span>{url.host}</span>{view.health.joinCode && <small>Код игры <b>{view.health.joinCode}</b></small>}</>}</div>
     <div className="tv-lobby-teams">{view.teams.map(team => <div key={team.id} className={team.ready ? 'is-ready' : ''}><Emblem name={team.emblem}/><div><strong>{team.name}</strong><span>{team.ready ? 'Готовы к игре' : team.members.length ? 'Уже на связи — ждём готовности' : 'Присоединяйтесь'}</span><small>{team.members.find(m => m.id === team.captainId)?.name ? `Капитан: ${team.members.find(m => m.id === team.captainId)?.name}` : 'Капитан пока не выбран'}</small></div><i aria-hidden="true">{team.ready ? '✓' : '…'}</i></div>)}</div>
   </section>;
@@ -100,8 +100,8 @@ function QuestionScene({ view, engine }: { view: GameView; engine: TVAudioEngine
     <div className="tv-question-meta"><span>{view.round?.title}</span><span>{view.tieBreakerIndex !== null ? 'Решающая дуэль' : `Раунд ${view.round?.number ?? 1} / ${view.round?.total ?? 5}`} · Задание {view.questionIndex + 1} / {view.round?.questionCount ?? '—'}</span></div>
     <div className="tv-question-heading"><h1 data-motion="title">{heading}</h1><p>{preparing ? 'Сначала подсказка. Затем — ваш выход.' : `${kindLabels[q?.kind || 'song']}. Ответ — вслух.`}</p></div>
     <div className="tv-question-points" data-motion="ticket"><strong>{q?.points ?? 5}</strong><span>{plural(q?.points ?? 5, ['балл', 'балла', 'баллов'])} за ответ</span>{view.golden && <small>Золотое задание ×2</small>}</div>
-    {quote ? <div className="tv-quote-words" style={{ '--quote-size': `${(q?.words.join(' ').length || 0) > 180 ? 1.15 : (q?.words.join(' ').length || 0) > 110 ? 1.5 : 2}cqw` } as CSSProperties} aria-live="polite">{q?.words.length ? q.words.map((word, index) => <span key={`${index}-${word}`} style={{ '--word-delay': `${Math.min(index, 6) * 55}ms` } as CSSProperties}>{word}</span>) : <span className="tv-quote-standby">Пока ни слова. Приготовились?</span>}</div> : preparing && view.round?.id === 'chaos' && view.hintIndex === 0 ? <FormatRoulette kind={q?.kind || 'song'}/> : <div className="tv-spectrum-frame"><Spectrum engine={engine} phase={view.phase} low={view.settings.lowGraphics}/><span>{preparing ? q?.mediaReady ? 'Ждём запуска от ведущего.' : 'Готовим следующий фрагмент.' : view.phase === 'playing' ? 'Кнопки откроются вместе со звуком.' : 'Узнали? Капитан, жми!'}</span></div>}
-    <div className="tv-hint-ruler"><strong>{quote ? words(q?.words.length ?? 0) : secondsText(q?.duration ?? .5)}</strong><div>{[.5, 1, 2, 4, 8].map((duration, index) => <span key={duration} className={index === view.hintIndex ? 'active' : ''}>{quote ? `${5 - index} б.` : `${n(duration)} с`}</span>)}</div><span>{view.phase === 'buzz-open' ? 'Можно отвечать' : preparing ? 'Сейчас начнём' : 'Слушаем'}</span></div>
+    {quote ? <div className="tv-quote-words" style={{ '--quote-size': `${(q?.words.join(' ').length || 0) > 180 ? 1.15 : (q?.words.join(' ').length || 0) > 110 ? 1.5 : 2}cqw` } as CSSProperties} aria-live="polite">{q?.words.length ? q.words.map((word, index) => <span key={`${index}-${word}`} style={{ '--word-delay': `${Math.min(index, 6) * 55}ms` } as CSSProperties}>{word}</span>) : <span className="tv-quote-standby">Пока ни слова. Приготовились?</span>}</div> : preparing && view.round?.id === 'chaos' && view.hintIndex === 0 ? <FormatRoulette kind={q?.kind || 'song'}/> : <div className="tv-spectrum-frame"><Spectrum engine={engine} phase={view.phase} low={view.settings.lowGraphics}/><span>{preparing ? q?.mediaReady ? 'Сейчас зазвучит фрагмент.' : 'Готовим следующий фрагмент.' : view.phase === 'playing' ? 'Кнопки откроются вместе со звуком.' : 'Узнали? Капитан, жми!'}</span></div>}
+    <div className="tv-hint-ruler"><strong>{quote ? words(q?.words.length ?? 0) : secondsText(q?.duration ?? 3)}</strong><div>{(q?.durations || [3, 5, 8, 12, 18]).map((duration, index) => <span key={duration} className={index === view.hintIndex ? 'active' : ''}>{quote ? `${5 - index} б.` : `${n(duration)} с`}</span>)}</div><span>{view.phase === 'buzz-open' ? 'Можно отвечать' : preparing ? 'Сейчас начнём' : 'Слушаем'}</span></div>
   </section>;
 }
 function AnswerScene({ view, seconds }: { view: GameView; seconds: number | null }) {
@@ -115,7 +115,7 @@ function AnswerScene({ view, seconds }: { view: GameView; seconds: number | null
   </section>;
 }
 function RevealScene({ view }: { view: GameView }) {
-  const answer = view.question?.answer || 'Ответ появится по команде ведущего.';
+  const answer = view.question?.answer || 'Ответ появится на экране.';
   return <section className={`tv-scene tv-reveal reveal-${view.question?.revealAnimation || 'ribbon'}`} aria-label="Раскрытие ответа"><Ornament label="♪" className="reveal-toy" variant="gold"/><p className="tv-eyeline">Так вот что это было!</p><h1 data-motion="title" style={titleStyle(answer, 5.5)}>{answer}</h1><p>{view.question?.kind === 'quote' ? 'Знакомая история. Теперь точно вспомнили.' : 'Теперь можно подпевать.'}</p></section>;
 }
 function RankingScene({ view, seconds }: { view: GameView; seconds: number | null }) {
@@ -124,6 +124,18 @@ function RankingScene({ view, seconds }: { view: GameView; seconds: number | nul
   return <section className={`tv-scene tv-ranking ${pause ? 'is-break' : ''}`} aria-label={pause ? 'Перерыв' : 'Результаты раунда'}>
     <div className="tv-ranking-heading"><p className="tv-eyeline">{pause ? 'Немного выдохнем' : `Раунд «${view.round?.title || ''}» завершён`}</p><h1 data-motion="title">{pause ? <>Быстрый тост.<br/>И снова в бой.</> : <>Кто тут<br/>разошёлся?</>}</h1><p>{pause ? view.holidayAction || 'Обнимитесь, поздравьте друг друга и приготовьтесь к следующему раунду.' : winners.length ? <>Лучший результат раунда:<br/><strong>{winners.join(' и ')}</strong></> : 'Все баллы на экране. Впереди ещё много музыки.'}</p>{pause && seconds !== null && <span className="tv-break-timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}<small>до возвращения</small></span>}</div>
     <div className="tv-ranking-note">{pause ? 'Любое праздничное действие — по желанию.' : 'Это общий счёт. Следующий раунд ещё может всё изменить.'}</div>
+  </section>;
+}
+function QuestionResultsScene({ view, reduced }: { view: GameView; reduced: boolean }) {
+  const [counted, setCounted] = useState(reduced);
+  useEffect(() => { if (reduced) { setCounted(true); return; } const timer = setTimeout(() => setCounted(true), 850); return () => clearTimeout(timer); }, [reduced]);
+  const before = view.questionStartScores || {};
+  const teams = counted ? view.teams : view.teams.map(team => ({ ...team, score: before[team.id] ?? team.score }));
+  const rewarded = view.teams.filter(team => team.score > (before[team.id] ?? team.score));
+  return <section className={`tv-scene tv-ranking tv-question-results ${counted ? 'is-counted' : ''}`} aria-label="Счёт после задания">
+    <div className="tv-ranking-heading"><p className="tv-eyeline">Задание {view.questionIndex + 1} завершено</p><h1 data-motion="title">{rewarded.length ? <>Баллы в копилку!</> : <>Дальше —<br/>новый шанс!</>}</h1><div className="tv-score-gains" aria-live="polite">{rewarded.length ? rewarded.map(team => <p key={team.id}><span>{team.name}</span><strong>+{team.score - (before[team.id] ?? team.score)}</strong></p>) : <p>Этот ответ остался загадкой.<br/>Впереди ещё много знакомых хитов.</p>}</div></div>
+    <Scoreboard teams={teams} compact={false} animate={!reduced}/>
+    <div className="tv-ranking-note"><span>Шоу продолжится автоматически.</span><div className="tv-next-progress" aria-hidden="true"><i/></div></div>
   </section>;
 }
 function CeremonyScene({ view, seconds }: { view: GameView; seconds: number | null }) {
@@ -146,22 +158,25 @@ export default function TV({ client, view, actor }: Props) {
   const engine = useMemo(() => new TVAudioEngine(client), [client]); const engineRef = useRef(engine); engineRef.current = engine;
   const stage = useRef<HTMLDivElement>(null); const [activated, setActivated] = useState(false); const [audioError, setAudioError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [preparedCueId, setPreparedCueId] = useState<string | null>(null); const [audioBlocked, setAudioBlocked] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden); const hiddenCue = useRef<string | null>(null);
   const played = useRef(new Set<string>()); const mounted = useRef(true); const previousPhase = useRef<Phase | null>(null); const previousGolden = useRef(''); const lastEvent = useRef('');
   const [overlay, setOverlay] = useState<{ type: string; text: string } | null>(null); const overlayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const phase = displayView?.phase || 'intro'; const cue = view?.question?.cue; const seconds = useServerClock(displayView); const systemReduced = useReducedMotion();
   const needsAudio = Boolean(cue && (view?.question?.kind !== 'quote' || cue.mediaId));
   const reduced = systemReduced || displayView?.settings.motion === 0 || !!displayView?.settings.lowGraphics;
   const offline = client.getConnection().status === 'offline'; const canAudio = actor?.role === 'tv' || view?.mode === 'rehearsal' && (actor?.role === 'host' || actor?.role === 'admin');
-  const sceneKey = `${phase}:${['question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal'].includes(phase) ? view?.question?.id || '' : ''}:${view?.hintIndex ?? 0}`;
+  const sceneKey = `${phase}:${['question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal', 'question-results'].includes(phase) ? view?.question?.id || '' : ''}:${view?.hintIndex ?? 0}`;
 
-  useEffect(() => { mounted.current = true; played.current.clear(); setActivated(false); setPreparedCueId(null); setAudioBlocked(false); return () => { mounted.current = false; if (overlayTimer.current) clearTimeout(overlayTimer.current); queueMicrotask(() => { if (!mounted.current || engineRef.current !== engine) void engine.destroy(); }); }; }, [engine]);
+  useEffect(() => { mounted.current = true; played.current.clear(); hiddenCue.current = null; setActivated(false); setPreparedCueId(null); setAudioBlocked(false); return () => { mounted.current = false; if (overlayTimer.current) clearTimeout(overlayTimer.current); queueMicrotask(() => { if (!mounted.current || engineRef.current !== engine) void engine.destroy(); }); }; }, [engine]);
   useEffect(() => { if (!view || preview) return; engine.setVolumes(view.settings); engine.setScene(phase); }, [engine, preview, phase, activated, view?.settings]);
-  const audioPhase = phase === 'question-ready' || phase === 'playing';
-  useEffect(() => { setPreparedCueId(null); }, [cue?.id, engine, activated, offline, audioPhase]);
+  const pendingRevealAudio = phase === 'reveal' && Boolean(cue?.answerReveal) && view?.audioEndedAt == null;
+  const audioPhase = phase === 'question-ready' || phase === 'playing' || pendingRevealAudio;
+  const playbackPhase = phase === 'playing' || pendingRevealAudio;
+  useEffect(() => { setPreparedCueId(null); if (engine.cueId && engine.cueId !== cue?.id) engine.stop(); }, [cue?.id, engine, activated, offline, audioPhase, pageVisible]);
   useEffect(() => {
-    if (!activated || !engine.activated || preview || offline || !cue || !needsAudio || !audioPhase || !canAudio) return;
+    if (!activated || !engine.activated || preview || offline || !pageVisible || !cue || cue.id === hiddenCue.current || !needsAudio || !audioPhase || !canAudio) return;
     let cancelled = false; let claimed = false;
-    const current = () => !cancelled && mounted.current && client.getView()?.question?.cue?.id === cue.id && ['question-ready', 'playing'].includes(client.getView()?.phase || '') && client.getConnection().status !== 'offline';
+    const current = () => { const latest = client.getView(); return !cancelled && mounted.current && !document.hidden && cue.id !== hiddenCue.current && latest?.question?.cue?.id === cue.id && (['question-ready', 'playing'].includes(latest?.phase || '') || latest?.phase === 'reveal' && latest.question.cue?.answerReveal && latest.audioEndedAt == null) && client.getConnection().status !== 'offline'; };
     const reject = (message: string) => { setPreparedCueId(null); setAudioBlocked(true); setAudioError(message); engine.stop(); void engine.pause(); };
     void (async () => {
       try {
@@ -186,11 +201,11 @@ export default function TV({ client, view, actor }: Props) {
       }
     })();
     return () => { cancelled = true; };
-  }, [engine, client, activated, preview, offline, cue?.id, canAudio, needsAudio, audioPhase]);
+  }, [engine, client, activated, preview, offline, cue?.id, canAudio, needsAudio, audioPhase, pageVisible]);
   useEffect(() => {
-    if (!activated || !engine.activated || preview || offline || audioBlocked || !cue || !needsAudio || !canAudio || phase !== 'playing' || preparedCueId !== cue.id || played.current.has(cue.id)) return;
+    if (!activated || !engine.activated || preview || offline || !pageVisible || audioBlocked || !cue || cue.id === hiddenCue.current || !needsAudio || !canAudio || !playbackPhase || preparedCueId !== cue.id || played.current.has(cue.id)) return;
     let cancelled = false; played.current.add(cue.id); if (played.current.size > 80) played.current.delete(played.current.values().next().value!);
-    const current = () => !cancelled && mounted.current && client.getView()?.phase === 'playing' && client.getView()?.question?.cue?.id === cue.id && client.getConnection().status !== 'offline';
+    const current = () => { const latest = client.getView(); return !cancelled && mounted.current && !document.hidden && cue.id !== hiddenCue.current && (latest?.phase === 'playing' || latest?.phase === 'reveal' && latest.question?.cue?.answerReveal && latest.audioEndedAt == null) && latest?.question?.cue?.id === cue.id && client.getConnection().status !== 'offline'; };
     void (async () => {
       try {
         await engine.resume(); if (!current()) return;
@@ -205,15 +220,29 @@ export default function TV({ client, view, actor }: Props) {
       }
     })();
     return () => { cancelled = true; };
-  }, [engine, client, activated, preview, offline, audioBlocked, preparedCueId, cue?.id, phase, canAudio, needsAudio]);
+  }, [engine, client, activated, preview, offline, audioBlocked, preparedCueId, cue?.id, phase, canAudio, needsAudio, pageVisible, playbackPhase]);
   useEffect(() => {
     if (preview || !activated) return;
     if (offline) engine.stop();
-    if (phase === 'paused' || phase === 'technical-pause' || offline || audioBlocked) void engine.pause();
+    if (phase === 'paused' || phase === 'technical-pause' || offline || audioBlocked || !pageVisible) void engine.pause();
     else { void engine.resume(); if (!['playing', 'buzz-open'].includes(phase) && !(phase === 'reveal' && cue?.answerReveal)) engine.stop(); }
     if (previousPhase.current !== phase) { const event = phaseSound[phase]; if (event) engine.signal(event); previousPhase.current = phase; }
-  }, [phase, offline, activated, preview, engine, cue?.answerReveal, audioBlocked]);
-  useEffect(() => { if (preview) return; const visibility = () => { if (document.hidden) void engine.pause(); else if (!['paused', 'technical-pause'].includes(phase) && !offline && !audioBlocked) void engine.resume(); }; document.addEventListener('visibilitychange', visibility); return () => document.removeEventListener('visibilitychange', visibility); }, [engine, phase, offline, preview, audioBlocked]);
+  }, [phase, offline, activated, preview, engine, cue?.answerReveal, audioBlocked, pageVisible]);
+  useEffect(() => {
+    if (preview) return;
+    const visibility = () => {
+      setPageVisible(!document.hidden);
+      if (!document.hidden || !activated) return;
+      engine.stop(); void engine.pause(); setPreparedCueId(null);
+      const current = client.getView(); const id = current?.question?.cue?.id;
+      if (canAudio && id && ['question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal'].includes(current?.phase || '')) {
+        hiddenCue.current = id;
+        void client.command({ type: 'audioReady', cueId: id, ready: false });
+      }
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [engine, client, activated, preview, canAudio]);
   useEffect(() => {
     const event = view?.events.at(-1); if (!event || event.id === lastEvent.current) return; lastEvent.current = event.id;
     if (['ability', 'reaction', 'ready'].includes(event.type)) { setOverlay({ type: event.type, text: event.text }); if (activated && !preview) engine.signal(event.type === 'ability' ? 'ability' : 'join'); if (overlayTimer.current) clearTimeout(overlayTimer.current); overlayTimer.current = setTimeout(() => setOverlay(null), 2400); }
@@ -246,6 +275,7 @@ export default function TV({ client, view, actor }: Props) {
   else if (['question-ready', 'playing', 'buzz-open'].includes(phase)) content = <QuestionScene key={`${displayView.question?.id}-${displayView.hintIndex}`} view={displayView} engine={engine}/>;
   else if (['answering', 'correct', 'wrong'].includes(phase)) content = <AnswerScene view={displayView} seconds={seconds}/>;
   else if (phase === 'reveal') content = <RevealScene view={displayView}/>;
+  else if (phase === 'question-results') content = <QuestionResultsScene key={displayView.question?.id} view={displayView} reduced={reduced}/>;
   else if (phase === 'round-results' || phase === 'break') content = <RankingScene view={displayView} seconds={seconds}/>;
   else if (['paused', 'technical-pause'].includes(phase)) content = <section className="tv-scene tv-pause"><div className="tv-pause-symbol" aria-hidden="true"><i/><i/></div><p className="tv-eyeline">{phase === 'technical-pause' ? 'Праздник подождёт минутку' : 'Небольшая пауза'}</p><h1 data-motion="title">Ёлки на месте.<br/>Баллы тоже.</h1><p>{phase === 'technical-pause' ? 'Ведущие проверяют подключение. Скоро продолжим.' : 'Продолжим по сигналу ведущего. Можно выдохнуть.'}</p></section>;
   else content = <CeremonyScene view={displayView} seconds={seconds}/>;
@@ -254,7 +284,7 @@ export default function TV({ client, view, actor }: Props) {
     {displayView && visibleScores && <Scoreboard teams={displayView.teams} compact={!expandedScores} activeTeamId={displayView.capturedTeamId || (phase === 'correct' ? displayView.lastCorrectTeamId : null)} activeLabel={phase === 'correct' ? 'Ответ засчитан' : 'Команда отвечает'} blockedTeamIds={displayView.blockedTeamIds} animate={!reduced}/>}
     {overlay && <div className={`tv-event-toast event-${overlay.type}`} role="status"><SignalMark/><span>{overlay.text}</span></div>}
     {offline && <div className="tv-connection-curtain" role="status"><SignalMark/><h2>Возвращаем праздник.</h2><p>Телевизор потерял связь.<br/>Баллы сохранены, подключение восстановится автоматически.</p></div>}
-    {!activated && !preview && canAudio && <div className="tv-audio-gate" role="dialog" aria-modal="true" aria-labelledby="tv-audio-title"><div><Ornament label="♪"/><h2 id="tv-audio-title">Сначала —<br/>проверка звука.</h2><p>Включите звук на телевизоре.<br/>Телефоны команд будут играть без звука.</p><button className="show-button primary" onClick={activate} disabled={busy}>{busy ? 'Включаем…' : 'Включить звук'}</button><button className="show-button quiet" onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)}>Развернуть экран</button>{audioError && <p className="show-error" role="alert">{audioError}</p>}</div></div>}
+    {!activated && !preview && canAudio && <div className="tv-audio-gate" role="dialog" aria-modal="true" aria-labelledby="tv-audio-title"><div><Ornament label="♪"/><h2 id="tv-audio-title">Включаем<br/>праздник!</h2><p>Нажмите один раз — дальше музыка звучит сама.<br/>Весь звук идёт с телевизора.</p><button className="show-button primary" onClick={activate} disabled={busy}>{busy ? 'Включаем…' : 'Включить звук'}</button><button className="show-button quiet" onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)}>Развернуть экран</button>{audioError && <p className="show-error" role="alert">{audioError}</p>}</div></div>}
     {activated && audioError && !preview && <div className="tv-audio-error" role="alert"><strong>Проверим звук</strong><span>{audioError}</span><button onClick={() => { played.current.clear(); setActivated(false); }}>Подключить звук заново</button></div>}
   </div></main>;
 }

@@ -19,3 +19,4 @@ function loadPrivateScenario(): Scenario | null {
 const privateScenario = loadPrivateScenario();
 export const hasPrivateQuestionPack = privateScenario !== null;
 export const defaultScenario: Scenario = privateScenario || { ...structuredClone(rehearsalScenario), title: 'Новогодний баттл — добавьте свой сценарий' };
+defaultScenario.settings.autopilot = true;

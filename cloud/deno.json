@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "zod": "npm:zod@4.6.7",
+    "../engine/index": "../engine/index.ts",
+    "../shared/model": "../shared/model.ts",
+    "../shared/id": "../shared/id.ts",
+    "../shared/schema": "../shared/schema.ts"
+  },
+  "compilerOptions": { "strict": true, "lib": ["deno.window", "dom"] }
+}

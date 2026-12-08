@@ -84,8 +84,8 @@ export class TVAudioEngine {
   }
   private async buffer(cue: AudioCue): Promise<AudioSegment> {
     if (!this.context || this.destroyed) throw new Error('Сначала включите звук на телевизоре.');
-    // One window serves every normal hint and the 16-second answer reveal.
-    const windowSeconds = Math.max(16, cue.duration) * cue.playbackRate;
+    // One cached window serves all five hints and the answer reveal.
+    const windowSeconds = Math.max(18, cue.duration) * cue.playbackRate;
     const key = JSON.stringify([cue.mediaId, cue.testFrequency, cue.start, windowSeconds]);
     const cached = this.buffers.get(key);
     if (cached) { this.validate(cue, cached.sourceDuration); this.buffers.delete(key); this.buffers.set(key, cached); return cached; }
@@ -142,6 +142,10 @@ export class TVAudioEngine {
     this.inFlight.set(key, request); try { return await request; } finally { this.inFlight.delete(key); }
   }
   async prepare(cue: AudioCue) { const segment = await this.buffer(cue); this.validate(cue, segment.sourceDuration); }
+  private stopEffects() {
+    for (const [node, envelope] of this.effects) { node.onended = null; try { node.stop(); } catch {} node.disconnect(); envelope.disconnect(); }
+    this.effects.clear();
+  }
   async play(cue: AudioCue, onEnded: () => void) {
     if (this.paused || this.destroyed) return false;
     const generation = ++this.sequence; const segment = await this.buffer(cue);
@@ -149,6 +153,7 @@ export class TVAudioEngine {
     this.stop(false); await this.context.resume();
     if (generation !== this.sequence || this.paused || this.destroyed) { if (this.paused) await this.context.suspend(); return false; }
     this.validate(cue, segment.sourceDuration);
+    this.stopEffects();
     const source = this.context.createBufferSource(); const trim = this.context.createGain();
     source.buffer = segment.buffer; source.playbackRate.value = cue.playbackRate; trim.gain.value = Math.max(0, Math.min(2, cue.volume));
     source.connect(trim); trim.connect(this.channels.get('music')!);
@@ -183,7 +188,7 @@ export class TVAudioEngine {
   }
   async destroy() {
     this.destroyed = true; this.paused = true; this.stop(); for (const controller of this.requests) controller.abort(); this.requests.clear();
-    for (const [node, envelope] of this.effects) { node.onended = null; try { node.stop(); } catch {} node.disconnect(); envelope.disconnect(); } this.effects.clear();
+    this.stopEffects();
     for (const oscillator of this.ambientNodes) { try { oscillator.stop(); } catch {} } this.ambientNodes = [];
     this.ambientEnvelope?.disconnect(); for (const gain of this.channels.values()) gain.disconnect(); this.channels.clear();
     this.analyser?.disconnect(); this.limiter?.disconnect(); this.buffers.clear(); this.inFlight.clear(); this.loadedBytes = 0;

@@ -1,6 +1,8 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AuthSession, ShowClient } from '../shared/model';
-import { EmptyClient, readSession, readTVSession, saveSession, SESSION_KEY, REHEARSAL_SESSION_KEY, TV_SESSION_KEY, type SavedSession } from './lib/client';
+import { randomId } from '../shared/id';
+import { apiUrl, getDefaultServerUrl, getLiveConfig, isCloudServer, loadLiveConfig, normalizeServerUrl } from './lib/backend';
+import { EmptyClient, readRoleSession, readTVSession, saveSession, SESSION_KEY, STAFF_SESSION_KEY, PLAYER_SESSION_KEY, TV_SESSION_KEY, type SavedSession } from './lib/client';
 
 const Home = lazy(() => import('./screens/Home'));
 const Join = lazy(() => import('./screens/Join'));
@@ -8,11 +10,22 @@ const Play = lazy(() => import('./screens/Play'));
 const TV = lazy(() => import('./screens/TV'));
 const Host = lazy(() => import('./screens/Host'));
 const Admin = lazy(() => import('./screens/Admin'));
-const Rehearsal = lazy(() => import('./screens/Rehearsal'));
 const Results = lazy(() => import('./screens/Results'));
 const DesignLab = lazy(() => import('./screens/DesignLab'));
-const getRoute = () => ({ path: location.hash.slice(1).split('?')[0] || '/', params: new URLSearchParams(location.hash.split('?')[1] || '') });
-const routes = new Set(['/', '/tv', '/join', '/play', '/host', '/admin', '/results', '/rehearsal', '/design-lab']);
+const getRoute = () => { const path = location.hash.slice(1).split('?')[0] || '/'; return { path: path === '/rehearsal' ? '/' : path, params: new URLSearchParams(location.hash.split('?')[1] || '') }; };
+function localPage(route: ReturnType<typeof getRoute>): string | null {
+  if (location.protocol !== 'https:' || !['/join', '/play', '/tv', '/host', '/admin'].includes(route.path)) return null;
+  const raw = route.params.get('server') || getDefaultServerUrl(); if (!raw) return null;
+  try {
+    const target = new URL(raw);
+    if (target.protocol !== 'http:' || !/^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(target.hostname)) return null;
+    const params = new URLSearchParams(route.params);
+    if (route.path === '/join' && !params.get('code') && getLiveConfig().joinCode) params.set('code', getLiveConfig().joinCode!);
+    target.hash = `${route.path}${params.size ? '?' + params : ''}`;
+    return target.href;
+  } catch { return null; }
+}
+const routes = new Set(['/', '/tv', '/join', '/play', '/host', '/admin', '/results', '/design-lab']);
 
 function Loading({ text = 'Собираем праздник…' }: { text?: string }) { return <div className="app-loading" role="status"><span aria-hidden="true">✳</span><p>{text}</p></div>; }
 class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {
@@ -30,34 +43,44 @@ export default function App() {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const connection = useSyncExternalStore(client.subscribe, client.getConnection);
   const actor = client.getActor();
-  useEffect(() => { const change = () => { setRoute(getRoute()); setBootError(null); window.scrollTo(0, 0); }; addEventListener('hashchange', change); return () => removeEventListener('hashchange', change); }, []);
+  useEffect(() => {
+    const change = () => {
+      const next = getRoute();
+      const local = localPage(next); if (local) { location.replace(local); return; }
+      // A fresh role link may be opened in an already running tab. Bootstrap its
+      // token before showing the destination, just as on a cold page load.
+      if (next.params.has('token')) { location.reload(); return; }
+      const server = next.params.get('server');
+      if (server && ['/join', '/play'].includes(next.path) && active.current.getActor()?.teamId) {
+        try { if (normalizeServerUrl(server) !== normalizeServerUrl(active.current.getServerUrl())) { location.reload(); return; } } catch {}
+      }
+      setRoute(next); setBootError(null); window.scrollTo(0, 0);
+    };
+    addEventListener('hashchange', change); return () => removeEventListener('hashchange', change);
+  }, []);
   const activate = useCallback(async (session: SavedSession, preview = false) => {
     const current = ++generation.current; setBooting(true); setBootError(null);
     try {
-      const next = session.local ? await (await import('./lib/rehearsal')).LocalShowClient.create(session.token, preview) : new (await import('./lib/socket-client')).SocketShowClient(session, preview);
+      const next = isCloudServer(session.serverUrl) ? new (await import('./lib/cloud-client')).CloudShowClient(session, preview) : new (await import('./lib/socket-client')).SocketShowClient(session, preview);
       if (current !== generation.current) { next.disconnect(); return; }
       active.current.disconnect(); active.current = next; setClient(next);
-      if (!preview) { saveSession(session); if (session.actor.role !== 'tv') sessionStorage.setItem('nyb2027.active-mode', session.local ? 'rehearsal' : 'live'); }
+      if (!preview) saveSession(session);
     } catch (error) { if (current === generation.current) setBootError(error instanceof Error ? error.message : 'Не удалось подключиться.'); }
     finally { if (current === generation.current) setBooting(false); }
   }, []);
-  const rehearsal = useCallback(async (token = 'rehearsal:admin', navigate = true) => {
-    const isTV = token.endsWith(':tv'); const teamId = token.includes(':captain:') ? token.split(':').at(-1) : undefined;
-    const session: SavedSession = { token, actor: { id: isTV ? 'local-tv' : teamId ? `virtual-${teamId}` : 'local-admin', role: isTV ? 'tv' : teamId ? 'captain' : 'admin', name: isTV ? 'Телевизионный экран репетиции' : 'Режиссёр репетиции', ...(teamId ? { teamId } : {}) }, gameId: 'browser-rehearsal', expiresAt: Date.now() + 30 * 86400_000, serverUrl: location.origin, local: true };
-    await activate(session, getRoute().params.get('preview') === '1');
-    if (navigate) location.hash = isTV ? '/tv' : teamId ? '/play' : '/rehearsal';
-  }, [activate]);
   useEffect(() => {
     let canceled = false;
     const start = async () => {
+      await loadLiveConfig(); if (canceled) return;
+      sessionStorage.removeItem('nyb2027.active-mode');
       const initial = getRoute(); const token = initial.params.get('token');
-      if (token?.startsWith('rehearsal:')) { await rehearsal(token, false); return; }
+      const local = localPage(initial); if (local) { location.replace(local); return; }
       if (token) {
         try {
-          const serverUrl = new URL(initial.params.get('server') || location.origin).origin;
-          if (location.protocol === 'https:' && serverUrl.startsWith('http:')) throw new Error('Откройте телевизор по локальному адресу игры.');
-          const response = await fetch(`${serverUrl}/api/session`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
-          if (!response.ok) throw new Error('Код экрана больше не действует. Откройте телевизор заново из пульта.');
+          const serverUrl = normalizeServerUrl(initial.params.get('server') || getDefaultServerUrl() || location.origin);
+          if (location.protocol === 'https:' && serverUrl.startsWith('http:')) throw new Error('Откройте игру по локальному адресу сервера.');
+          const response = await fetch(apiUrl(serverUrl, '/api/session'), { headers: { Authorization: `Bearer ${token}`, 'X-Show-Client': randomId() }, signal: AbortSignal.timeout(8000) });
+          if (!response.ok) throw new Error('Ссылка входа недействительна. Откройте свою личную ссылку заново.');
           const session = await response.json() as Omit<AuthSession, 'token'>;
           if (canceled) return;
           await activate({ ...session, token, serverUrl }, initial.params.get('preview') === '1');
@@ -66,13 +89,13 @@ export default function App() {
           return;
         } catch (error) { if (!canceled) { setBootError(error instanceof Error ? error.message : 'Не удалось открыть экран.'); setBooting(false); } return; }
       }
-      const preferRehearsal = initial.path === '/rehearsal' || sessionStorage.getItem('nyb2027.active-mode') === 'rehearsal';
-      const saved = initial.path === '/tv' ? readTVSession() || readSession(preferRehearsal) || readSession(!preferRehearsal) : readSession(preferRehearsal);
-      if (initial.path === '/rehearsal' && !saved) { await rehearsal('rehearsal:admin', false); return; }
-      if (saved) {
-        let effective = saved.local && initial.path === '/tv' ? { ...saved, token: 'rehearsal:tv', actor: { id: 'local-tv', role: 'tv' as const, name: 'Телевизионный экран репетиции' } } : saved;
-        if (initial.path === '/tv' && !effective.local && ['admin', 'host'].includes(effective.actor.role)) {
-          const response = await fetch(`${effective.serverUrl}/api/tv-session`, { method: 'POST', headers: { Authorization: `Bearer ${effective.token}` } });
+      const saved = initial.path === '/tv' ? readTVSession() || readRoleSession('staff') : ['/play', '/join'].includes(initial.path) ? readRoleSession('player') : readRoleSession('staff');
+      const requestedServer = initial.params.get('server');
+      const matching = saved && (!requestedServer || normalizeServerUrl(requestedServer) === normalizeServerUrl(saved.serverUrl));
+      if (matching) {
+        let effective = saved;
+        if (initial.path === '/tv' && ['admin', 'host'].includes(effective.actor.role)) {
+          const response = await fetch(apiUrl(effective.serverUrl, '/api/tv-session'), { method: 'POST', headers: { Authorization: `Bearer ${effective.token}`, 'X-Show-Client': randomId() } });
           if (!response.ok) throw new Error('Не удалось открыть телевизор. Попробуйте ещё раз из пульта.');
           effective = { ...await response.json() as AuthSession, serverUrl: effective.serverUrl };
         }
@@ -85,8 +108,7 @@ export default function App() {
       setBooting(false);
     });
     return () => { canceled = true; generation.current++; active.current.disconnect(); };
-  }, [activate, rehearsal]);
-  useEffect(() => { if (route.path === '/rehearsal' && connection.status !== 'rehearsal' && !booting && !bootError) void rehearsal('rehearsal:admin', false); }, [route.path, connection.status, booting, bootError, rehearsal]);
+  }, [activate]);
   useEffect(() => {
     document.documentElement.dataset.surface = route.path.slice(1) || 'home';
     document.documentElement.dataset.mode = view?.mode || 'welcome';
@@ -96,30 +118,29 @@ export default function App() {
   useEffect(() => {
     if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(new URL('sw.js', location.href.split('#')[0]).href).catch(() => {});
   }, []);
-  const onSession = (session: AuthSession, serverUrl: string) => { void activate({ ...session, serverUrl, local: session.token.startsWith('rehearsal:') }); };
+  const onSession = (session: AuthSession, serverUrl: string) => { void activate({ ...session, serverUrl, local: false }); };
   const leave = () => {
-    const local = client.getToken()?.startsWith('rehearsal:');
     if (actor?.role === 'tv') sessionStorage.removeItem(TV_SESSION_KEY);
-    else localStorage.removeItem(local ? REHEARSAL_SESSION_KEY : SESSION_KEY);
+    else if (actor && ['admin', 'host'].includes(actor.role)) { localStorage.removeItem(STAFF_SESSION_KEY); localStorage.removeItem(SESSION_KEY); }
+    else localStorage.removeItem(PLAYER_SESSION_KEY);
     generation.current++; active.current.disconnect(); const empty = new EmptyClient(); active.current = empty; setClient(empty); setBooting(false); location.hash = '/';
   };
   const props = { client, view, actor };
-  const isTV = route.path === '/tv'; const isRehearsal = connection.status === 'rehearsal';
+  const isTV = route.path === '/tv';
   const privileged = actor?.role === 'admin' || actor?.role === 'host';
   let screen: ReactNode;
   if (!routes.has(route.path)) screen = <div className="app-error"><h1>Такой страницы нет</h1><a href="#/">На праздник</a></div>;
-  else if (booting) screen = <Loading text={route.path === '/rehearsal' ? 'Готовим отдельную репетицию…' : 'Подключаемся к празднику…'}/>;
-  else if (route.path === '/') screen = <Home {...props} onSession={onSession} onRehearsal={() => void rehearsal()}/>;
+  else if (booting) screen = <Loading text="Подключаемся к празднику…"/>;
+  else if (route.path === '/') screen = <Home {...props} onSession={onSession}/>;
   else if (route.path === '/join') screen = <Join {...props} onSession={onSession}/>;
-  else if (!actor && route.path !== '/design-lab') screen = <><aside className="app-access-note"><strong>{route.path === '/play' ? 'Сначала подключитесь к команде' : 'Подключитесь к шоу'}</strong><p>{route.path === '/play' ? 'Отсканируйте QR-код на телевизоре или откройте страницу подключения.' : 'Войдите через кнопку «Организаторам» или откройте отдельную репетицию.'}</p>{route.path === '/play' && <a href="#/join">Подключиться к команде</a>}</aside><Home {...props} onSession={onSession} onRehearsal={() => void rehearsal()}/></>;
-  else if (['/admin', '/rehearsal', '/host'].includes(route.path) && (!privileged || route.path === '/admin' && actor?.role !== 'admin')) screen = <div className="app-error"><h1>Здесь нужен доступ {route.path === '/admin' ? 'администратора' : 'ведущего'}</h1><p>Код организатора указан на ноутбуке, где запущена игра.</p><a href="#/">Вернуться ко входу</a></div>;
+  else if (!actor && route.path !== '/design-lab') screen = <><aside className="app-access-note"><strong>{route.path === '/play' ? 'Сначала подключитесь к команде' : 'Подключитесь к шоу'}</strong><p>{route.path === '/play' ? 'Отсканируйте QR-код на телевизоре или откройте страницу подключения.' : 'Откройте личную ссылку организатора или выберите «Управление игрой».'}</p>{route.path === '/play' && <a href="#/join">Подключиться к команде</a>}</aside><Home {...props} onSession={onSession}/></>;
+  else if (['/admin', '/host'].includes(route.path) && (!privileged || route.path === '/admin' && actor?.role !== 'admin')) screen = <div className="app-error"><h1>Здесь нужен доступ {route.path === '/admin' ? 'администратора' : 'ведущего'}</h1><p>Откройте личную ссылку организатора, чтобы управлять игрой.</p><a href="#/">Вернуться ко входу</a></div>;
   else if (!view && route.path !== '/design-lab') screen = <Loading text={connection.error || 'Получаем состояние шоу…'}/>;
   else if (route.path === '/tv') screen = <TV {...props}/>;
   else if (route.path === '/play') screen = <Play {...props}/>;
   else if (route.path === '/host') screen = <Host {...props}/>;
   else if (route.path === '/admin') screen = <Admin {...props}/>;
-  else if (route.path === '/rehearsal') screen = <Rehearsal {...props}/>;
   else if (route.path === '/results') screen = <Results {...props}/>;
   else screen = <DesignLab {...props}/>;
-  return <Boundary><a className="app-skip" href="#app-screen" onClick={event => { event.preventDefault(); const target = document.getElementById('app-screen'); target?.focus(); target?.scrollIntoView(); }}>К содержимому</a>{!isTV && actor && <nav className={`app-session ${isRehearsal ? 'is-rehearsal' : ''}`} aria-label="Текущая сессия"><a href="#/">Ёлки, это баттл!</a><span>{isRehearsal ? 'Отдельная репетиция · тестовые сигналы' : 'Живое шоу'}{connection.status === 'offline' ? ' · нет связи' : ''}</span><div>{privileged && <><a href="#/host">Пульт</a>{actor.role === 'admin' && <a href="#/admin">Настройки</a>}<a href="#/rehearsal">Репетиция</a></>}{actor.teamId && <a href="#/play">Команда</a>}{isRehearsal && readSession() && <button onClick={() => { const live = readSession(); if (live) { void activate(live); location.hash = '/host'; } }}>Вернуться в шоу</button>}<button onClick={leave}>Выйти</button></div></nav>}{bootError && <div className="app-connection-error" role="alert"><span>{bootError}</span><button onClick={leave}>На главную</button></div>}{connection.status === 'offline' && actor && <div className={`app-connection-error ${isTV ? 'on-tv' : ''}`} role="alert"><span>{connection.error}</span></div>}<div id="app-screen" tabIndex={-1}><Suspense fallback={<Loading/>}>{screen}</Suspense></div></Boundary>;
+  return <Boundary><a className="app-skip" href="#app-screen" onClick={event => { event.preventDefault(); const target = document.getElementById('app-screen'); target?.focus(); target?.scrollIntoView(); }}>К содержимому</a>{!isTV && actor && <nav className="app-session" aria-label="Текущая сессия"><a href="#/">Ёлки, это баттл!</a><span>Живое шоу{connection.status === 'offline' ? ' · нет связи' : ''}</span><div>{privileged && <><a href="#/host">Пульт</a>{actor.role === 'admin' && <a href="#/admin">Настройки</a>}</>}{actor.teamId && <a href="#/play">Команда</a>}<button onClick={leave}>Выйти</button></div></nav>}{bootError && <div className="app-connection-error" role="alert"><span>{bootError}</span><button onClick={leave}>На главную</button></div>}{connection.status === 'offline' && actor && <div className={`app-connection-error ${isTV ? 'on-tv' : ''}`} role="alert"><span>{connection.error}</span></div>}<div id="app-screen" tabIndex={-1}><Suspense fallback={<Loading/>}>{screen}</Suspense></div></Boundary>;
 }

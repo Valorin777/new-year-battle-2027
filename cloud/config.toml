@@ -1,0 +1,4 @@
+[functions.show-api]
+verify_jwt = false
+entrypoint = "./index.ts"
+import_map = "./deno.json"

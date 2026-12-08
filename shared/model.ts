@@ -1,7 +1,7 @@
 export type Role = 'admin' | 'host' | 'tv' | 'captain' | 'spectator';
 export type Mode = 'live' | 'rehearsal';
 export type Ability = 'double' | 'second' | 'joker';
-export type Phase = 'intro' | 'lobby' | 'rules' | 'countdown' | 'round-intro' | 'question-ready' | 'playing' | 'buzz-open' | 'answering' | 'correct' | 'wrong' | 'reveal' | 'round-results' | 'break' | 'final-countdown' | 'nominations' | 'podium-third' | 'podium-second' | 'winner' | 'results' | 'paused' | 'technical-pause';
+export type Phase = 'intro' | 'lobby' | 'rules' | 'countdown' | 'round-intro' | 'question-ready' | 'playing' | 'buzz-open' | 'answering' | 'correct' | 'wrong' | 'reveal' | 'question-results' | 'round-results' | 'break' | 'final-countdown' | 'nominations' | 'podium-third' | 'podium-second' | 'winner' | 'results' | 'paused' | 'technical-pause';
 export type QuestionKind = 'song' | 'film' | 'quote' | 'speed' | 'sound' | 'cartoon' | 'game' | 'instrumental' | 'voice';
 export interface Actor { id: string; role: Role; teamId?: string; name: string }
 export interface Question {
@@ -45,10 +45,12 @@ export interface GameState {
   roundIndex: number; questionIndex: number; hintIndex: number; teams: Team[];
   capturedTeamId: string | null; blockedTeamIds: string[]; resolved: boolean;
   audioReady: boolean; audioCueId: string | null; audioStartedAt: number | null;
+  audioEndedAt?: number | null;
   deadline: number | null; goldenQuestionId: string | null; tieBreakerIndex: number | null;
   tiedTeamIds: string[]; events: AuditEvent[]; achievements: Achievement[];
   holidayAction: string | null; startedAt: number | null; settings: ShowSettings;
   winnerIds: string[]; lastCorrectTeamId: string | null; questionScores: Record<string, string>;
+  questionStartScores?: Record<string, number>;
 }
 export interface AudioCue {
   id: string; mediaId: string | null; start: number; duration: number;
@@ -57,6 +59,7 @@ export interface AudioCue {
 export interface PublicQuestion {
   id: string; kind: QuestionKind; label: string; words: string[]; duration: number;
   points: number; answer?: string; mediaReady: boolean; cue?: AudioCue;
+  durations?: number[];
   revealAnimation?: 'ribbon' | 'burst' | 'flip';
 }
 export interface PublicRound {

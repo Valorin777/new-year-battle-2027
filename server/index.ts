@@ -72,8 +72,13 @@ export function createShowServer(options: Options = {}) {
     const savedGame = store.load(id); const game = savedGame || { state: createGame(structuredClone(scenario), mode, id), scenario: structuredClone(scenario) };
     game.state.teams.forEach(team => team.members.forEach(member => { member.connected = false; }));
     game.state.audioReady = false;
-    if (['playing', 'buzz-open'].includes(game.state.phase)) { game.state.resumePhase = 'question-ready'; game.state.phase = 'technical-pause'; game.state.deadline = null; game.state.capturedTeamId = null; game.state.audioStartedAt = null; game.state.audioCueId = randomUUID(); game.state.settings.autopilot = false; }
+    if (savedGame && !['intro','lobby','results','paused','technical-pause'].includes(game.state.phase)) {
+      const state = game.state; const target = ['playing','buzz-open'].includes(state.phase) || state.phase === 'reveal' && state.audioEndedAt == null ? 'question-ready' : state.phase;
+      state.resumePhase = target; state.phase = 'technical-pause'; state.deadline = target === 'question-ready' || state.deadline === null ? null : Math.max(0,state.deadline-Date.now()); state.settings.autopilot = false;
+      if (target === 'question-ready') { state.capturedTeamId = null; state.audioStartedAt = null; state.audioEndedAt = null; state.audioCueId = randomUUID(); }
+    }
     if (savedGame) game.state.revision++;
+    game.scenario.settings=structuredClone(game.state.settings);
     games.set(id, game); store.save(game.state, game.scenario);
   }
   const app = express(); const server = createServer(app); let address = '';
@@ -90,7 +95,8 @@ export function createShowServer(options: Options = {}) {
     const origin = req.headers.origin;
     if (!originAllowed(origin)) { res.status(403).json({ error: 'Этот источник подключения не разрешён.' }); return; }
     if (origin) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-Show-Client,X-Show-Preview,If-None-Match,apikey,Range'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Expose-Headers', 'ETag,Content-Length,Content-Range,Accept-Ranges');
     if (req.method === 'OPTIONS') { res.sendStatus(204); return; } next();
   });
   app.use(express.json({ limit: '2mb' }));
@@ -151,7 +157,7 @@ export function createShowServer(options: Options = {}) {
     if (['audioClaim','audioReady','audioEnded'].includes(packet.command.type)) {
       if (actor.role !== 'tv' || !socket || socket.data.preview) return { ok: false, code: 'FORBIDDEN', error: 'Аудио подтверждает только подключённый эфирный телевизор.' };
       if (!packet.command.cueId || packet.command.cueId !== game.state.audioCueId) return { ok: false, code: 'STALE_CUE', error: 'Подтверждение относится к другому аудиофрагменту.', view: getView(session) };
-      if (packet.command.type === 'audioClaim' && !['question-ready','playing'].includes(game.state.phase)) return { ok: false, code: 'INVALID_PHASE', error: 'Этот аудиофрагмент уже не ожидает запуска.', view: getView(session) };
+      if (packet.command.type === 'audioClaim' && !['question-ready','playing',...(game.state.resolved?['reveal']:[])].includes(game.state.phase)) return { ok: false, code: 'INVALID_PHASE', error: 'Этот аудиофрагмент уже не ожидает запуска.', view: getView(session) };
       const current = primaryTV.get(session.gameId);
       if (current && current !== socket.id && io.sockets.sockets.has(current)) return { ok: false, code: 'TV_BUSY', error: 'Аудио уже воспроизводит другой телевизор.' };
       if (packet.command.type === 'audioClaim') { primaryTV.set(session.gameId, socket.id); return { ok: true, view: getView(session) }; }
@@ -306,9 +312,13 @@ export function createShowServer(options: Options = {}) {
   app.get('/api/admin/backups', (req, res) => res.json(store.backups((req as AuthRequest).session.gameId)));
   app.post('/api/admin/restore', (req, res) => {
     const g = getGame(req); const backup = store.restore(g.state.id, String(req.body.id)); if (!backup) { res.status(404).json({ error: 'Резервная копия не найдена.' }); return; }
-    backup.state.revision = g.state.revision + 1; backup.state.audioReady = false;
-    if (['playing', 'buzz-open', 'answering'].includes(backup.state.phase)) { backup.state.resumePhase = 'question-ready'; backup.state.phase = 'technical-pause'; backup.state.deadline = null; backup.state.capturedTeamId = null; backup.state.audioStartedAt = null; backup.state.audioCueId = randomUUID(); backup.state.settings.autopilot = false; }
-    backup.state.teams.forEach(t => { const latest = g.state.teams.find(x => x.id === t.id); if (latest) { t.members = latest.members; t.captainId = latest.captainId; } });
+    const state=backup.state; state.revision=g.state.revision+1; state.audioReady=false; state.audioStartedAt=null; state.audioEndedAt=null; state.audioCueId=randomUUID(); state.settings.autopilot=false;
+    const target=['paused','technical-pause'].includes(state.phase)?state.resumePhase??'question-ready':state.phase;
+    state.resumePhase=['playing','buzz-open'].includes(target)?'question-ready':target; state.phase='technical-pause';
+    state.deadline=state.resumePhase==='answering'?state.settings.answerSeconds*1000:state.resumePhase==='break'?state.settings.breakSeconds*1000:['countdown','final-countdown'].includes(state.resumePhase)?state.settings.countdownSeconds*1000:null;
+    if(state.resumePhase==='question-ready')state.capturedTeamId=null;
+    backup.state.teams.forEach(t => { const latest = g.state.teams.find(x => x.id === t.id); if (latest) { t.members = latest.members; t.captainId = latest.captainId; t.ready=latest.ready; } });
+    backup.scenario.settings=structuredClone(state.settings);
     store.transaction(() => { store.backup(g.state, g.scenario); store.save(backup.state, backup.scenario); });
     games.set(g.state.id, backup); broadcast(g.state.id); res.json(getView((req as AuthRequest).session));
   });
@@ -408,9 +418,15 @@ export function createShowServer(options: Options = {}) {
     socket.on('disconnect', () => {
       const others = socketsFor(session.gameId).filter(s => s.id !== socket.id);
       if (!others.some(s => s.data.session.actor.id === session.actor.id)) connected(session, false);
-      if (session.actor.role === 'tv' && primaryTV.get(session.gameId) === socket.id) {
-        primaryTV.delete(session.gameId); const g = games.get(session.gameId)!; g.state.audioReady = false;
-        if (['playing', 'buzz-open'].includes(g.state.phase)) { g.state.resumePhase = 'question-ready'; g.state.phase = 'technical-pause'; g.state.deadline = null; g.state.capturedTeamId = null; g.state.audioStartedAt = null; g.state.audioCueId = randomUUID(); g.state.settings.autopilot = false; g.state.revision++; g.state.events = [...g.state.events.slice(-159), { id: randomUUID(), at: Date.now(), type: 'technical-pause', text: 'Телевизор потерял связь. Восстановите эфир и повторите фрагмент.' }]; }
+      if (session.actor.role === 'tv' && !socket.data.preview && (primaryTV.get(session.gameId) === socket.id || !others.some(s=>s.data.session.actor.role==='tv'&&!s.data.preview))) {
+        if (primaryTV.get(session.gameId) === socket.id) primaryTV.delete(session.gameId);
+        const g = games.get(session.gameId)!; g.state.audioReady = false;
+        if (!['intro','lobby','question-ready','results','paused','technical-pause'].includes(g.state.phase)) {
+          const state=g.state; const target=['playing','buzz-open'].includes(state.phase)||state.phase==='reveal'&&state.audioEndedAt==null?'question-ready':state.phase;
+          state.resumePhase=target; state.phase='technical-pause'; state.deadline=target==='question-ready'||state.deadline===null?null:Math.max(0,state.deadline-Date.now()); state.settings.autopilot=false;
+          if(target==='question-ready'){state.capturedTeamId=null;state.audioStartedAt=null;state.audioEndedAt=null;state.audioCueId=randomUUID();}
+          state.revision++; state.events=[...state.events.slice(-159),{id:randomUUID(),at:Date.now(),type:'technical-pause',text:'Телевизор потерял связь. Восстановите эфир и продолжите шоу.'}];
+        }
         persist(session.gameId);
       }
       broadcast(session.gameId);
