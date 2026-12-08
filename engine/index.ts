@@ -1,0 +1,443 @@
+import type { Actor, Achievement, AuditEvent, GameCommand, GameState, GameView, Mode, Phase, Question, Round, Scenario, ServerHealth, Team } from '../shared/model';
+
+export class GameError extends Error {
+  constructor(public code: string, message: string) { super(message); this.name = 'GameError'; }
+}
+function fail(code: string, message: string): never { throw new GameError(code, message); }
+const isHost = (actor: Actor) => actor.role === 'host' || actor.role === 'admin';
+const clone = <T>(value: T): T => structuredClone(value);
+const playable = (round: Round | undefined) => round?.questions.filter(q => q.enabled) ?? [];
+const activePhases: Phase[] = ['question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal'];
+const hiddenAnswerPhases: Phase[] = ['reveal', 'round-results', 'break', 'final-countdown', 'nominations', 'podium-third', 'podium-second', 'winner', 'results'];
+const hostOnly = new Set(['start', 'next', 'skipIntro', 'play', 'answer', 'hint', 'reveal', 'pause', 'resume', 'skip', 'replay', 'undo', 'adjustScore', 'assignCaptain', 'special', 'scene', 'autopilot', 'reset', 'finale', 'setSettings', 'tick']);
+const wordsFor = (question: Question) => question.phrase?.trim().split(/\s+/).filter(Boolean) ?? [];
+
+export function currentRound(state: GameState, scenario: Scenario): Round | null {
+  if (state.tieBreakerIndex !== null) return {
+    id: 'tie-break', title: 'Решающая частота', subtitle: 'Один точный ответ решает всё',
+    description: 'Играют только команды с одинаковым наибольшим счётом. Первый правильный ответ приносит один решающий балл.',
+    instructions: ['Отвечают только команды с равным первым счётом.', 'Один правильный ответ — один решающий балл.', 'Способности и множители здесь не действуют.'],
+    hostNotes: 'Ведущий принимает узнаваемую формулировку. Если три резервных задания не разрешили ничью, объявляется общая победа.',
+    multiplier: 1, questions: scenario.tieBreakers,
+  };
+  return scenario.rounds[state.roundIndex] ?? null;
+}
+export function currentQuestion(state: GameState, scenario: Scenario): Question | null {
+  if (state.tieBreakerIndex !== null) return scenario.tieBreakers[state.tieBreakerIndex] ?? null;
+  return playable(scenario.rounds[state.roundIndex])[state.questionIndex] ?? null;
+}
+export function calculatePoints(state: GameState, scenario: Scenario, teamId?: string): number {
+  if (state.tieBreakerIndex !== null) return 1;
+  const q = currentQuestion(state, scenario);
+  const round = currentRound(state, scenario);
+  const team = state.teams.find(t => t.id === teamId);
+  const base = Math.max(1, 5 - state.hintIndex);
+  const multiplier = Math.min(4, (round?.multiplier ?? 1) * (q && q.id === state.goldenQuestionId && state.settings.golden ? 2 : 1) * (team?.doubleArmed ? 2 : 1));
+  return base * multiplier;
+}
+function makeTeam(id: string, name: string, color: string, emblem: string, rehearsal: boolean): Team {
+  const captainId = rehearsal ? `virtual-${id}` : null;
+  return { id, name, color, emblem, score: 0, captainId, ready: rehearsal,
+    members: rehearsal ? [{ id: captainId!, name: `Капитан ${name}`, role: 'captain', connected: true }] : [],
+    abilities: { double: true, second: true, joker: true }, doubleArmed: false, secondArmed: false,
+    jokerUsedOn: null, correctAnswers: 0, fastestBuzz: null, roundScores: {} };
+}
+export function createGame(scenario: Scenario, mode: Mode, id: string = crypto.randomUUID()): GameState {
+  const candidates = scenario.rounds.flatMap(round => playable(round).filter(q => q.goldenEligible && q.kind !== 'quote'));
+  const golden = scenario.settings.golden && candidates.length ? candidates[Math.floor(Math.random() * candidates.length)]!.id : null;
+  return { id, mode, revision: 0, phase: 'intro', resumePhase: null, roundIndex: 0, questionIndex: 0, hintIndex: 0,
+    teams: [makeTeam('polar', 'Полярные', '#193C4A', 'diamond', mode === 'rehearsal'), makeTeam('citrus', 'Мандарины', '#C84A28', 'citrus', mode === 'rehearsal'), makeTeam('midnight', 'После полуночи', '#486C62', 'midnight', mode === 'rehearsal')],
+    capturedTeamId: null, blockedTeamIds: [], resolved: false, audioReady: false, audioCueId: null,
+    audioStartedAt: null, deadline: null, goldenQuestionId: golden, tieBreakerIndex: null, tiedTeamIds: [],
+    events: [], achievements: [], holidayAction: null, startedAt: null, settings: clone(scenario.settings),
+    winnerIds: [], lastCorrectTeamId: null, questionScores: {} };
+}
+function addEvent(state: GameState, command: GameCommand, now: number, text: string, extra: Partial<AuditEvent> = {}) {
+  state.events.push({ id: crypto.randomUUID(), at: now, type: command.type, text, ...extra });
+  if (state.events.length > 160) state.events.splice(0, state.events.length - 160);
+}
+function prepare(state: GameState, scenario: Scenario) {
+  state.phase = 'question-ready'; state.hintIndex = 0; state.capturedTeamId = null; state.blockedTeamIds = [];
+  state.resolved = false; state.audioReady = false; state.audioStartedAt = null; state.deadline = null;
+  state.lastCorrectTeamId = null; state.holidayAction = null;
+  const question = currentQuestion(state, scenario);
+  if (!question) fail('NO_QUESTION', 'В этом раунде нет включённых заданий. Проверьте сценарий.');
+  state.audioCueId = `${state.id}:${question.id}:${state.revision + 1}:${crypto.randomUUID()}`;
+  for (const team of state.teams) { team.secondArmed = false; team.jokerUsedOn = null; }
+}
+function requireQuestion(state: GameState, scenario: Scenario): Question {
+  const question = currentQuestion(state, scenario);
+  if (!question) return fail('NO_QUESTION', 'Сейчас нет активного задания.');
+  return question;
+}
+function requirePhase(state: GameState, allowed: Phase[]) {
+  if (!allowed.includes(state.phase)) fail('INVALID_PHASE', 'Это действие сейчас недоступно. Следуйте подсказке в пульте.');
+}
+function resolveTeam(state: GameState, actor: Actor, teamId: string | undefined, captainOnly = false): Team {
+  const id = isHost(actor) ? teamId ?? actor.teamId : actor.teamId;
+  if (!id || (teamId && teamId !== id)) return fail('FORBIDDEN', 'У вас нет права управлять этой командой.');
+  const team = state.teams.find(t => t.id === id);
+  if (!team) return fail('TEAM_NOT_FOUND', 'Команда не найдена.');
+  if (!isHost(actor) && (actor.role !== 'captain' || team.captainId !== actor.id)) return fail('CAPTAIN_REQUIRED', 'Нажимать и управлять командой может только её капитан.');
+  if (captainOnly && !isHost(actor) && actor.role !== 'captain') return fail('CAPTAIN_REQUIRED', 'Эта кнопка доступна капитану.');
+  return team;
+}
+function nextHint(state: GameState, scenario: Scenario) {
+  const q = requireQuestion(state, scenario);
+  if (state.hintIndex >= Math.min(4, q.durations.length - 1)) fail('LAST_HINT', 'Это последняя подсказка. Покажите ответ или примите ответ команды.');
+  state.hintIndex++; state.phase = 'question-ready'; state.capturedTeamId = null; state.blockedTeamIds = [];
+  state.audioReady = false; state.audioStartedAt = null; state.deadline = null;
+  state.audioCueId = `${state.id}:${q.id}:${state.revision + 1}:${crypto.randomUUID()}`;
+  for (const team of state.teams) team.secondArmed = false;
+}
+function awardAchievements(state: GameState, scenario: Scenario): Achievement[] {
+  const out: Achievement[] = [];
+  const add = (id: string, title: string, description: string, team: Team | undefined) => { if (team) out.push({ id, title, description, teamId: team.id }); };
+  const best = (fn: (t: Team) => number) => [...state.teams].sort((a,b) => fn(b)-fn(a))[0];
+  const leader = best(t => t.score);
+  if (leader && leader.score > 0) add('disco', 'Короли новогодней дискотеки', 'Самый высокий итоговый счёт', leader);
+  const accuracy = best(t => t.correctAnswers);
+  if (accuracy && accuracy.correctAnswers > 0) add('ear', 'Абсолютный слух', `${accuracy.correctAnswers} правильных ответов`, accuracy);
+  const fast = [...state.teams].filter(t => t.fastestBuzz !== null).sort((a,b) => a.fastestBuzz! - b.fastestBuzz!)[0];
+  if (fast) add('fast', 'Самые быстрые пальцы', `Самый быстрый сигнал: ${(fast.fastestBuzz! / 1000).toFixed(2)} с`, fast);
+  for (const [roundId, title, id] of [['cinema', 'Киноман года', 'cinema'], ['childhood', 'Машина времени', 'time']] as const) {
+    const round = scenario.rounds.find(r => r.id === roundId);
+    const team = round ? best(t => t.roundScores[roundId] ?? 0) : undefined;
+    if (team && (team.roundScores[roundId] ?? 0) > 0) add(id, title, `Лучший счёт в раунде «${round!.title}»`, team);
+  }
+  const finalRound = scenario.rounds.at(-1);
+  const comeback = finalRound ? state.teams.find(team => {
+    const before = team.score - (team.roundScores[finalRound.id] ?? 0);
+    return team.id === leader?.id && state.teams.some(other => other.score - (other.roundScores[finalRound.id] ?? 0) > before);
+  }) : undefined;
+  add('comeback', 'Камбэк года', 'Вышли в лидеры в финальном раунде', comeback);
+  const near = state.teams.map(t => ({ t, wrong: state.events.filter(e => e.teamId === t.id && e.type === 'answer' && !e.delta).length })).sort((a,b) => b.wrong-a.wrong)[0];
+  if (near && near.wrong > 0) add('almost', 'Почти угадали', 'Не сдавались и пробовали снова', near.t);
+  return out;
+}
+function startFinale(state: GameState, scenario: Scenario, now: number, allowTie = true) {
+  const max = Math.max(...state.teams.map(t => t.score));
+  const leaders = state.teams.filter(t => t.score === max).map(t => t.id);
+  if (allowTie && leaders.length > 1 && scenario.tieBreakers.length > 0) {
+    state.tieBreakerIndex = 0; state.tiedTeamIds = leaders; state.questionIndex = 0; state.phase = 'round-intro';
+    state.capturedTeamId = null; state.resolved = false; state.audioReady = false; state.audioCueId = null;
+    return;
+  }
+  state.winnerIds = leaders; state.tiedTeamIds = leaders.length > 1 ? leaders : [];
+  state.achievements = awardAchievements(state, scenario);
+  state.phase = 'final-countdown'; state.deadline = now + state.settings.countdownSeconds * 1000;
+  state.capturedTeamId = null; state.audioCueId = null; state.audioReady = false;
+}
+function advanceAfterReveal(state: GameState, scenario: Scenario, now: number) {
+  if (state.tieBreakerIndex !== null) {
+    const max = Math.max(...state.teams.map(t => t.score));
+    const leaders = state.teams.filter(t => t.score === max);
+    if (leaders.length === 1) { startFinale(state, scenario, now, false); return; }
+    if (state.tieBreakerIndex + 1 < scenario.tieBreakers.length) {
+      state.tieBreakerIndex++; prepare(state, scenario); return;
+    }
+    startFinale(state, scenario, now, false); return;
+  }
+  const questions = playable(scenario.rounds[state.roundIndex]);
+  if (state.questionIndex + 1 < questions.length) { state.questionIndex++; prepare(state, scenario); return; }
+  state.phase = 'round-results'; state.audioCueId = null; state.audioReady = false; state.deadline = null;
+  const actions = state.settings.holidayActions;
+  state.holidayAction = actions.length ? actions[Math.floor(Math.random() * actions.length)]! : null;
+}
+function next(state: GameState, scenario: Scenario, now: number) {
+  switch (state.phase) {
+    case 'intro': state.phase = 'lobby'; break;
+    case 'lobby':
+      if (state.teams.some(t => !t.ready)) fail('TEAMS_NOT_READY', 'Подтвердите готовность всех трёх команд. Без телефонов ведущий может отметить их вручную.');
+      state.phase = 'rules'; state.startedAt ??= now; break;
+    case 'rules': state.phase = 'countdown'; state.deadline = now + state.settings.countdownSeconds * 1000; break;
+    case 'countdown': state.phase = 'round-intro'; state.deadline = null; break;
+    case 'round-intro': prepare(state, scenario); break;
+    case 'correct': state.phase = 'reveal'; state.deadline = null; break;
+    case 'wrong': {
+      const eligible = state.teams.some(t => !state.blockedTeamIds.includes(t.id) && (!state.tiedTeamIds.length || state.tiedTeamIds.includes(t.id)));
+      if (eligible) { state.phase = 'buzz-open'; state.deadline = null; }
+      else if (state.hintIndex < Math.min(4, (currentQuestion(state, scenario)?.durations.length ?? 5) - 1)) nextHint(state, scenario);
+      else { state.phase = 'reveal'; state.resolved = true; }
+      break;
+    }
+    case 'reveal': advanceAfterReveal(state, scenario, now); break;
+    case 'round-results':
+      if (state.roundIndex + 1 < scenario.rounds.length) { state.phase = 'break'; state.deadline = now + state.settings.breakSeconds * 1000; }
+      else startFinale(state, scenario, now);
+      break;
+    case 'break': state.roundIndex++; state.questionIndex = 0; state.phase = 'round-intro'; state.deadline = null; state.holidayAction = null; break;
+    case 'final-countdown': state.phase = 'nominations'; state.deadline = null; break;
+    case 'nominations': state.phase = 'podium-third'; break;
+    case 'podium-third': state.phase = 'podium-second'; break;
+    case 'podium-second': state.phase = 'winner'; break;
+    case 'winner': state.phase = 'results'; break;
+    default: fail('DECISION_REQUIRED', 'Сначала завершите текущее действие: примите ответ, откройте подсказку или покажите ответ.');
+  }
+}
+function play(state: GameState, scenario: Scenario, now: number) {
+  requirePhase(state, ['question-ready', 'buzz-open', 'wrong', 'correct', 'reveal']);
+  const q = requireQuestion(state, scenario);
+  if (q.kind === 'quote' && !q.mediaId) {
+    if (state.resolved) { state.phase = 'reveal'; return; }
+    state.phase = 'buzz-open'; state.audioReady = true; state.audioStartedAt = now; state.deadline = null; return;
+  }
+  if (state.mode === 'live' && !q.mediaId) fail('MEDIA_MISSING', 'Для задания не загружено аудио. Выберите файл в медиатеке или пропустите задание.');
+  if (!state.audioReady) fail('AUDIO_NOT_READY', 'Телевизор ещё готовит звук. Включите звук на ТВ и дождитесь готовности.');
+  if (state.phase !== 'question-ready') state.audioCueId = `${state.id}:${q.id}:${state.revision + 1}:${crypto.randomUUID()}`;
+  state.phase = 'playing'; state.audioReady = false; state.deadline = now + 8000;
+}
+function replay(state: GameState, scenario: Scenario) {
+  requirePhase(state, activePhases);
+  const q = requireQuestion(state, scenario);
+  const encoded = state.questionScores[q.id];
+  if (encoded) {
+    try {
+      const award = JSON.parse(encoded) as { teamId: string; points: number; doubled?: boolean };
+      const team = state.teams.find(t => t.id === award.teamId);
+      if (team && Number.isFinite(award.points)) {
+        team.score -= award.points; team.correctAnswers = Math.max(0, team.correctAnswers - 1);
+        const roundId = currentRound(state, scenario)?.id ?? '';
+        team.roundScores[roundId] = (team.roundScores[roundId] ?? 0) - award.points;
+        if (award.doubled) team.doubleArmed = true;
+      }
+    } catch { /* A skipped question has no award to reverse. */ }
+    delete state.questionScores[q.id];
+  }
+  prepare(state, scenario);
+}
+function scheduleAutomaticScene(state: GameState, scenario: Scenario, now: number) {
+  if (!state.settings.autopilot || state.deadline !== null) return;
+  const seconds: Partial<Record<Phase, number>> = {
+    intro: 5, rules: 12, 'round-intro': 8, correct: 2.5, wrong: 2.5,
+    reveal: state.settings.revealSeconds, 'round-results': 10,
+    nominations: Math.max(8, state.achievements.length * 2.5), 'podium-third': 4,
+    'podium-second': 4, winner: 12, 'buzz-open': state.settings.answerSeconds,
+  };
+  if (state.phase === 'question-ready') {
+    const question = currentQuestion(state, scenario);
+    if (question?.kind === 'quote' && !question.mediaId || state.audioReady) state.deadline = now + 1200;
+  } else if (seconds[state.phase] !== undefined) state.deadline = now + seconds[state.phase]! * 1000;
+}
+
+export function applyCommand(input: GameState, command: GameCommand, actor: Actor, scenario: Scenario, now = Date.now()): GameState {
+  if (hostOnly.has(command.type) && !isHost(actor)) fail('FORBIDDEN', 'Это действие доступно только ведущему.');
+  if (command.type === 'reset' && actor.role !== 'admin') fail('ADMIN_REQUIRED', 'Полный сброс доступен администратору.');
+  if (['paused', 'technical-pause'].includes(input.phase) && !['resume', 'pause', 'adjustScore', 'setTeam', 'assignCaptain', 'setSettings', 'autopilot', 'reset', 'scene', 'reaction', 'undo', 'tick'].includes(command.type)) fail('PAUSED', 'Шоу на паузе. Дождитесь продолжения.');
+  const state = clone(input);
+  const q = currentQuestion(state, scenario);
+  const round = currentRound(state, scenario);
+  let text = '';
+  let eventExtra: Partial<AuditEvent> = {};
+  switch (command.type) {
+    case 'skipIntro': requirePhase(state, ['intro']); state.phase = 'lobby'; text = 'Лобби открыто'; break;
+    case 'start': requirePhase(state, ['lobby']); next(state, scenario, now); text = 'Шоу началось. Объясняем правила'; break;
+    case 'next': next(state, scenario, now); text = 'Следующая сцена'; break;
+    case 'ready': {
+      requirePhase(state, ['intro', 'lobby']);
+      const team = resolveTeam(state, actor, command.teamId, true); team.ready = command.ready ?? true;
+      text = team.ready ? `${team.name} готовы к игре` : `${team.name} готовятся`; eventExtra.teamId = team.id; break;
+    }
+    case 'play': play(state, scenario, now); text = q?.kind === 'quote' && !q.mediaId ? 'Слова открыты. Буззеры доступны' : 'Телевизор запускает фрагмент'; break;
+    case 'audioReady': {
+      if (!isHost(actor) && actor.role !== 'tv') fail('TV_REQUIRED', 'Подтверждать звук может телевизионный экран.');
+      if ('cueId' in command && command.cueId !== undefined && command.cueId !== state.audioCueId) return input;
+      if (command.ready === false) {
+        if (['playing', 'buzz-open'].includes(state.phase)) { state.resumePhase = 'question-ready'; state.phase = 'technical-pause'; state.deadline = null; state.settings.autopilot = false; }
+        state.audioReady = false; text = 'Телевизор не готов к воспроизведению'; break;
+      }
+      if (state.phase === 'question-ready') { state.audioReady = true; text = 'Звук на телевизоре готов'; }
+      else if (state.phase === 'playing') {
+        state.audioReady = true; state.audioStartedAt = now; state.deadline = null;
+        state.phase = state.resolved ? 'reveal' : 'buzz-open'; text = state.resolved ? 'Фрагмент ответа запущен' : 'Фрагмент запущен. Буззеры открыты';
+      } else return input;
+      break;
+    }
+    case 'audioEnded':
+      if (!isHost(actor) && actor.role !== 'tv') fail('TV_REQUIRED', 'Это событие телевизионного экрана.');
+      if ('cueId' in command && command.cueId !== undefined && command.cueId !== state.audioCueId) return input;
+      if (!['buzz-open', 'answering', 'correct', 'wrong', 'reveal'].includes(state.phase)) return input;
+      text = 'Фрагмент завершён'; break;
+    case 'buzz': {
+      const manual = isHost(actor);
+      requirePhase(state, manual ? ['question-ready', 'playing', 'buzz-open', 'wrong'] : ['buzz-open']);
+      if (state.resolved || state.capturedTeamId) fail('BUZZ_CLOSED', 'Право ответа уже захвачено или задание завершено.');
+      if (!manual && !state.audioReady) fail('AUDIO_NOT_READY', 'Дождитесь начала фрагмента.');
+      const team = resolveTeam(state, actor, command.teamId, true);
+      if (state.tieBreakerIndex !== null && !state.tiedTeamIds.includes(team.id)) fail('TIE_TEAM_ONLY', 'В решающем задании участвуют только команды с равным первым счётом.');
+      if (state.blockedTeamIds.includes(team.id)) fail('TEAM_BLOCKED', 'На этой подсказке вы уже отвечали. Следующий шанс — после новой подсказки.');
+      state.capturedTeamId = team.id; state.phase = 'answering'; state.deadline = now + state.settings.answerSeconds * 1000;
+      if (state.audioStartedAt !== null) {
+        const elapsed = Math.max(0, now - state.audioStartedAt);
+        team.fastestBuzz = team.fastestBuzz === null ? elapsed : Math.min(team.fastestBuzz, elapsed);
+      }
+      text = `${team.name} отвечают первыми`; eventExtra.teamId = team.id; break;
+    }
+    case 'answer': {
+      requirePhase(state, ['answering']);
+      if (!state.capturedTeamId || state.resolved || !q) fail('NO_ANSWER', 'Сейчас нет команды, ожидающей решения.');
+      const team = state.teams.find(t => t.id === state.capturedTeamId)!;
+      if (typeof command.correct !== 'boolean') fail('INVALID_COMMAND', 'Укажите, принят ли ответ.');
+      state.deadline = null; eventExtra = { teamId: team.id, questionId: q.id, roundId: round?.id };
+      if (command.correct) {
+        if (state.questionScores[q.id]) fail('ALREADY_SCORED', 'Баллы за это задание уже начислены.');
+        const points = calculatePoints(state, scenario, team.id);
+        const doubled = team.doubleArmed;
+        team.score += points; team.correctAnswers++; team.roundScores[round?.id ?? ''] = (team.roundScores[round?.id ?? ''] ?? 0) + points;
+        state.questionScores[q.id] = JSON.stringify({ teamId: team.id, points, doubled }); team.doubleArmed = false;
+        state.phase = 'correct'; state.resolved = true; state.lastCorrectTeamId = team.id;
+        eventExtra.delta = points; text = `${team.name}: верный ответ, +${points}`;
+      } else {
+        if (team.secondArmed) team.secondArmed = false;
+        else state.blockedTeamIds = [...new Set([...state.blockedTeamIds, team.id])];
+        state.capturedTeamId = null; state.phase = 'wrong'; eventExtra.delta = 0; text = `${team.name}: ответ не принят`;
+      }
+      break;
+    }
+    case 'hint': requirePhase(state, ['question-ready', 'buzz-open', 'wrong']); nextHint(state, scenario); text = 'Подготовлена следующая подсказка'; break;
+    case 'reveal': requirePhase(state, activePhases.filter(phase => phase !== 'answering')); state.phase = 'reveal'; state.resolved = true; state.capturedTeamId = null; state.deadline = null; text = 'Правильный ответ раскрыт'; break;
+    case 'skip': requirePhase(state, activePhases); state.phase = 'reveal'; state.resolved = true; state.capturedTeamId = null; state.deadline = null; text = 'Задание пропущено без начисления баллов'; break;
+    case 'replay': replay(state, scenario); text = 'Задание переигрывается. Предыдущее начисление за него отменено'; break;
+    case 'pause':
+      if (['paused', 'technical-pause'].includes(state.phase)) return input;
+      state.resumePhase = state.phase; state.phase = 'paused'; state.deadline = state.deadline === null ? null : Math.max(0, state.deadline - now); state.settings.autopilot = false; text = 'Шоу на паузе. Автопилот остановлен'; break;
+    case 'resume': {
+      requirePhase(state, ['paused', 'technical-pause']);
+      const technical = state.phase === 'technical-pause';
+      const target = state.resumePhase ?? 'question-ready';
+      state.phase = target; state.resumePhase = null; state.deadline = state.deadline === null ? null : now + state.deadline;
+      if (target === 'playing' || technical && target === 'question-ready') { state.phase = 'question-ready'; state.audioReady = false; state.audioCueId = `${state.id}:${q?.id}:${state.revision + 1}:${crypto.randomUUID()}`; state.deadline = null; }
+      text = 'Шоу продолжается'; break;
+    }
+    case 'adjustScore': {
+      const team = resolveTeam(state, actor, command.teamId);
+      if (!Number.isInteger(command.delta) || Math.abs(command.delta!) > 1000) fail('INVALID_SCORE', 'Корректировка должна быть целым числом от −1000 до 1000.');
+      team.score += command.delta!; eventExtra = { teamId: team.id, delta: command.delta }; text = `${team.name}: ручная корректировка ${command.delta! >= 0 ? '+' : ''}${command.delta}`; break;
+    }
+    case 'ability': {
+      const team = resolveTeam(state, actor, command.teamId, true);
+      if (!state.settings.abilities || state.tieBreakerIndex !== null) fail('ABILITY_DISABLED', 'Способности отключены для этого режима.');
+      const ability = command.ability;
+      if (!ability || !team.abilities[ability]) fail('ABILITY_USED', 'Эта способность уже использована.');
+      if (!q || !activePhases.includes(state.phase) || state.resolved) fail('ABILITY_PHASE', 'Выберите способность во время активного задания.');
+      if (ability === 'double') {
+        requirePhase(state, ['question-ready']); team.doubleArmed = true; text = `${team.name} готовят двойной удар`;
+      } else if (ability === 'second') {
+        requirePhase(state, ['question-ready', 'buzz-open', 'wrong']);
+        if (state.blockedTeamIds.includes(team.id)) { state.blockedTeamIds = state.blockedTeamIds.filter(id => id !== team.id); team.secondArmed = false; }
+        else team.secondArmed = true;
+        if (state.phase === 'wrong') state.phase = 'buzz-open';
+        text = `${team.name} получают второй шанс`;
+      } else { team.jokerUsedOn = q.id; text = `${team.name} используют личную подсказку`; }
+      team.abilities[ability] = false; eventExtra.teamId = team.id; break;
+    }
+    case 'setTeam': {
+      const team = resolveTeam(state, actor, command.teamId, true);
+      if (!isHost(actor)) requirePhase(state, ['intro', 'lobby']);
+      if (command.name !== undefined) { const name = command.name.trim(); if (name.length < 2 || name.length > 32) fail('INVALID_NAME', 'Название команды должно содержать от 2 до 32 символов.'); team.name = name; }
+      if (command.color !== undefined) { if (!/^#[a-fA-F0-9]{6}$/.test(command.color)) fail('INVALID_COLOR', 'Выберите корректный цвет команды.'); team.color = command.color; }
+      if (command.emblem !== undefined) { if (!['diamond', 'citrus', 'midnight', 'star', 'bolt', 'wave', 'mountain', 'orbit'].includes(command.emblem)) fail('INVALID_EMBLEM', 'Выберите эмблему из набора.'); team.emblem = command.emblem; }
+      if (command.avatarId !== undefined) { if (command.avatarId.length > 100) fail('INVALID_AVATAR', 'Некорректное изображение.'); team.avatarId = command.avatarId; }
+      text = `Оформление команды «${team.name}» сохранено`; eventExtra.teamId = team.id; break;
+    }
+    case 'assignCaptain': {
+      const team = resolveTeam(state, actor, command.teamId);
+      const member = team.members.find(m => m.id === command.memberId);
+      if (!member) fail('MEMBER_NOT_FOUND', 'Этот участник не состоит в команде.');
+      team.members.forEach(m => { m.role = m.id === member!.id ? 'captain' : 'spectator'; }); team.captainId = member!.id;
+      text = `У команды «${team.name}» новый капитан`; eventExtra.teamId = team.id; break;
+    }
+    case 'special': {
+      const actions = state.settings.holidayActions;
+      state.holidayAction = actions.length ? actions[Math.floor(Math.random() * actions.length)]! : null;
+      text = state.holidayAction ? 'Выбрано праздничное действие' : 'Праздничные действия отключены'; break;
+    }
+    case 'scene': {
+      const allowed: Phase[] = ['intro', 'lobby', 'rules', 'break', 'round-intro', 'technical-pause'];
+      if (!command.phase || !allowed.includes(command.phase)) fail('INVALID_SCENE', 'Эту сцену переключайте последовательными игровыми действиями.');
+      if (command.phase === 'technical-pause') { state.resumePhase = state.phase; state.deadline = state.deadline === null ? null : Math.max(0, state.deadline - now); state.settings.autopilot = false; }
+      else { state.audioCueId = null; state.capturedTeamId = null; state.deadline = command.phase === 'break' ? now + state.settings.breakSeconds * 1000 : null; }
+      state.phase = command.phase; text = 'Эфирная сцена переключена'; break;
+    }
+    case 'autopilot': state.settings.autopilot = command.enabled ?? !state.settings.autopilot; if (!state.settings.autopilot && !['countdown', 'break', 'final-countdown', 'answering', 'playing', 'paused', 'technical-pause'].includes(state.phase)) state.deadline = null; text = state.settings.autopilot ? 'Полуавтоматический режим включён' : 'Режиссёрский режим включён'; break;
+    case 'setSettings': {
+      if (!command.settings) fail('INVALID_SETTINGS', 'Настройки не переданы.');
+      const settings = { ...state.settings, ...command.settings };
+      for (const key of ['musicVolume', 'effectsVolume', 'ambienceVolume', 'transitionsVolume', 'finaleVolume', 'motion'] as const) if (!Number.isFinite(settings[key]) || settings[key] < 0 || settings[key] > 1) fail('INVALID_SETTINGS', 'Громкость и интенсивность задаются от 0 до 1.');
+      for (const key of ['answerSeconds', 'countdownSeconds', 'breakSeconds', 'revealSeconds'] as const) if (!Number.isFinite(settings[key]) || settings[key] < 1 || settings[key] > 900) fail('INVALID_SETTINGS', 'Время должно быть от 1 до 900 секунд.');
+      state.settings = clone(settings); text = 'Настройки шоу сохранены'; break;
+    }
+    case 'finale': startFinale(state, scenario, now); text = 'Начинается финальная церемония'; break;
+    case 'reaction':
+      if (!['captain', 'spectator'].includes(actor.role) || !actor.teamId) fail('TEAM_REQUIRED', 'Реакции доступны участникам команды.');
+      if (!['clap', 'fire', 'wow', 'signal', 'applause', 'heart', '⚡', '👏', '🔥'].includes(command.reaction ?? '')) fail('INVALID_REACTION', 'Выберите реакцию из набора.');
+      text = 'Команда поддерживает игру'; eventExtra = { teamId: actor.teamId, reaction: command.reaction }; break;
+    case 'reset': {
+      const fresh = createGame(scenario, state.mode, state.id); fresh.revision = state.revision + 1;
+      fresh.teams.forEach((team, index) => { const old = state.teams[index]!; team.members = old.members; team.captainId = old.captainId; team.name = old.name; team.color = old.color; team.emblem = old.emblem; });
+      addEvent(fresh, command, now, 'Игровые результаты сброшены администратором'); return fresh;
+    }
+    case 'undo': return fail('UNDO_RUNTIME', 'Отмена выполняется сервером по сохранённому предыдущему состоянию.');
+    case 'tick': {
+      if (state.phase === 'playing' && state.deadline !== null && now >= state.deadline) {
+        state.resumePhase = 'question-ready'; state.phase = 'technical-pause'; state.deadline = null; state.audioReady = false; state.settings.autopilot = false;
+        text = 'Нет подтверждения старта звука. Шоу на технической паузе'; break;
+      }
+      if (!state.settings.autopilot || state.deadline === null || now < state.deadline || ['paused', 'technical-pause', 'answering'].includes(state.phase)) return input;
+      if (['intro', 'rules', 'countdown', 'round-intro', 'correct', 'wrong', 'reveal', 'round-results', 'break', 'final-countdown', 'nominations', 'podium-third', 'podium-second', 'winner'].includes(state.phase)) {
+        state.deadline = null; next(state, scenario, now); text = 'Автопилот переключил сцену';
+      } else if (state.phase === 'question-ready') {
+        state.deadline = null; play(state, scenario, now); text = 'Автопилот запустил подготовленное задание';
+      } else if (state.phase === 'buzz-open') {
+        state.deadline = null;
+        if (state.hintIndex < Math.min(4, (q?.durations.length ?? 5) - 1)) { nextHint(state, scenario); text = 'Время ожидания закончилось. Готовим следующую подсказку'; }
+        else { state.phase = 'reveal'; state.resolved = true; text = 'Подсказки закончились. Показан правильный ответ'; }
+      } else return input;
+      break;
+    }
+    default: return fail('UNKNOWN_COMMAND', 'Неизвестная команда. Обновите страницу.');
+  }
+  scheduleAutomaticScene(state, scenario, now);
+  state.revision = input.revision + 1;
+  addEvent(state, command, now, text, { roundId: round?.id, questionId: q?.id, ...eventExtra });
+  return state;
+}
+
+export function viewFor(state: GameState, scenario: Scenario, actor: Actor, health: ServerHealth): GameView {
+  const { questionScores: _ledger, goldenQuestionId: _goldenId, ...publicState } = clone(state);
+  const q = currentQuestion(state, scenario);
+  const round = currentRound(state, scenario);
+  const showQuestion = q && activePhases.includes(state.phase) || q && ['paused', 'technical-pause'].includes(state.phase) && state.resumePhase && activePhases.includes(state.resumePhase);
+  const total = scenario.rounds.reduce((sum, r) => sum + playable(r).length, 0);
+  const current = scenario.rounds.slice(0, state.roundIndex).reduce((sum, r) => sum + playable(r).length, 0) + state.questionIndex + 1;
+  const duration = q?.durations[Math.min(state.hintIndex, q.durations.length - 1)] ?? .5;
+  const question = showQuestion && q ? {
+    id: q.id, kind: q.kind, label: q.label,
+    words: q.kind === 'quote' && !q.mediaId ? wordsFor(q).slice(0, hiddenAnswerPhases.includes(state.phase) ? undefined : state.audioStartedAt === null ? state.hintIndex : Math.min(wordsFor(q).length, state.hintIndex === 4 ? wordsFor(q).length : state.hintIndex + 1)) : [],
+    duration, points: calculatePoints(state, scenario), mediaReady: q.kind === 'quote' && !q.mediaId || state.mode === 'rehearsal' || q.mediaId !== null,
+    ...(hiddenAnswerPhases.includes(state.phase) ? { answer: q.answer } : {}),
+    ...((actor.role === 'tv' || isHost(actor)) && state.audioCueId ? { cue: {
+      id: state.audioCueId, mediaId: q.mediaId, start: q.start, duration: state.resolved ? Math.max(duration, 16) : duration,
+      playbackRate: q.playbackRate, volume: q.volume, ...(state.mode === 'rehearsal' && !q.mediaId && q.kind !== 'quote' ? { testFrequency: 220 + (state.roundIndex * 7 + state.questionIndex) * 32 } : {}),
+      ...(state.resolved ? { answerReveal: true } : {}),
+    } } : {}),
+  } : null;
+  const view: GameView = {
+    ...publicState,
+    round: round ? { id: round.id, title: round.title, subtitle: round.subtitle, description: round.description, instructions: [...round.instructions], multiplier: round.multiplier,
+      number: state.tieBreakerIndex === null ? state.roundIndex + 1 : scenario.rounds.length + 1, total: scenario.rounds.length + (state.tieBreakerIndex === null ? 0 : 1), questionCount: playable(round).length } : null,
+    question, golden: Boolean(q && q.id === state.goldenQuestionId && state.settings.golden && showQuestion),
+    progress: { current: state.tieBreakerIndex !== null || ['final-countdown', 'nominations', 'podium-third', 'podium-second', 'winner', 'results'].includes(state.phase) ? total : Math.min(total, Math.max(0, current)), total }, health: clone(health),
+  };
+  if (actor.role === 'captain' && q) {
+    const ownTeam = state.teams.find(t => t.id === actor.teamId && t.captainId === actor.id);
+    if (ownTeam?.jokerUsedOn === q.id) view.jokerHint = q.joker;
+  }
+  if (isHost(actor)) {
+    view.privateQuestion = q ? clone(q) : null;
+    const nextQuestions = playable(scenario.rounds[state.roundIndex]);
+    view.nextQuestion = clone(nextQuestions[state.questionIndex + 1] ?? playable(scenario.rounds[state.roundIndex + 1])[0] ?? null);
+    view.scenario = clone(scenario);
+  }
+  return view;
+}
