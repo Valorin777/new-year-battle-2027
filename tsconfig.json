@@ -6,5 +6,5 @@
     "skipLibCheck": true, "resolveJsonModule": true, "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["app", "shared", "engine", "server", "tests", "vite.config.ts"]
+  "include": ["app", "shared", "engine", "server", "tests", "e2e", "scripts", "vite.config.ts"]
 }

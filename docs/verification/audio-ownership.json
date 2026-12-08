@@ -1,0 +1,56 @@
+{
+  "checks": [
+    {
+      "label": "audioquote-shows-spectrum",
+      "pass": true
+    },
+    {
+      "label": "audioquote-preparation-heading",
+      "pass": true
+    },
+    {
+      "label": "secondary-tv-busy-visible",
+      "pass": true
+    },
+    {
+      "label": "only-one-tv-started-audio",
+      "pass": true,
+      "details": {
+        "primary": 1,
+        "secondary": 0,
+        "secondaryContexts": [
+          "suspended"
+        ]
+      }
+    },
+    {
+      "label": "new-cue-replay-lease",
+      "pass": true
+    },
+    {
+      "label": "textquote-remains-open-without-audio",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "textquote-shows-words",
+      "pass": true
+    },
+    {
+      "label": "textquote-no-error",
+      "pass": true
+    },
+    {
+      "label": "captain-socket-found",
+      "pass": true
+    },
+    {
+      "label": "offline-native-disabled",
+      "pass": true
+    }
+  ],
+  "errors": []
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Ability, Actor, GameCommand, GameView, MediaRecord, ShowClient } from '../../shared/model';
 import Brand, { SignalMark } from '../components/Brand';
 import Emblem from '../components/Emblem';
+import { points } from '../lib/russian';
 import '../styles/show.css';
 
 type Props = { client: ShowClient; view: GameView | null; actor: Actor | null };
@@ -30,8 +31,8 @@ export default function Play({ client, view, actor }: Props) {
   const blocked = team ? view?.blockedTeamIds.includes(team.id) : true;
   const mine = Boolean(team && view?.capturedTeamId === team.id);
   const other = Boolean(view?.capturedTeamId && !mine);
-  const open = Boolean(captain && online && view?.phase === 'buzz-open' && view.audioReady && !blocked && !view.capturedTeamId && !view.resolved);
-  const setup = view ? ['intro', 'lobby', 'rules'].includes(view.phase) : false;
+  const open = Boolean(captain && online && !profile && !help && view?.phase === 'buzz-open' && view.audioReady && !blocked && !view.capturedTeamId && !view.resolved);
+  const setup = view ? ['intro', 'lobby'].includes(view.phase) : false;
   const editing = view ? ['intro', 'lobby'].includes(view.phase) : false;
   const pause = view?.phase === 'paused' || view?.phase === 'technical-pause';
   const capturedTeam = view?.teams.find(t => t.id === view.capturedTeamId);
@@ -50,20 +51,31 @@ export default function Play({ client, view, actor }: Props) {
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, [team?.avatarId, client]);
   useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
+    let lock: WakeLockSentinel | null = null; let active = true;
     const request = async () => {
-      if (!('wakeLock' in navigator) || document.hidden) return;
-      try { lock = await navigator.wakeLock.request('screen'); } catch {}
+      if (!('wakeLock' in navigator) || document.hidden || !active || lock && !lock.released) return;
+      try { const next = await navigator.wakeLock.request('screen'); if (active) lock = next; else await next.release(); } catch {}
     };
     const onVisibility = () => { if (!document.hidden) void request(); };
     void request(); document.addEventListener('visibilitychange', onVisibility);
-    return () => { document.removeEventListener('visibilitychange', onVisibility); void lock?.release(); };
+    return () => { active = false; document.removeEventListener('visibilitychange', onVisibility); void lock?.release(); };
   }, []);
   useEffect(() => {
     if (!profile && !help) return;
-    const handler = (event: KeyboardEvent) => { if (event.key === 'Escape') { setProfile(false); setHelp(false); } };
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const dialog = document.querySelector<HTMLElement>('.show-play-page [role="dialog"]');
+    const focusable = () => [...(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]') || [])];
+    focusable()[0]?.focus();
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setProfile(false); setHelp(false); }
+      if (event.key === 'Tab') {
+        const elements = focusable(); const first = elements[0]; const last = elements.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
     document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
+    return () => { document.removeEventListener('keydown', handler); previousFocus?.focus(); };
   }, [profile, help]);
 
   async function send(command: GameCommand, success?: string) {
@@ -73,7 +85,8 @@ export default function Play({ client, view, actor }: Props) {
       const result = await client.command(command);
       if (!result.ok) throw new Error(result.error || 'Действие сейчас недоступно');
       if (success) setMessage(success);
-    } catch (reason) { setFailed(true); setMessage(reason instanceof Error ? reason.message : 'Связь прервалась. Попробуйте ещё раз.'); }
+      return true;
+    } catch (reason) { setFailed(true); setMessage(reason instanceof Error ? reason.message : 'Связь прервалась. Попробуйте ещё раз.'); return false; }
     finally { latch.current = false; setSending(false); }
   }
   async function buzz() {
@@ -84,8 +97,7 @@ export default function Play({ client, view, actor }: Props) {
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault();
     if (!team) return;
-    await send({ type: 'setTeam', teamId: team.id, name: name.trim(), color, emblem }, 'Команда готова к своему сигналу.');
-    setProfile(false);
+    if (await send({ type: 'setTeam', teamId: team.id, name: name.trim(), color, emblem }, 'Название, цвет и эмблема сохранены.')) setProfile(false);
   }
   async function uploadAvatar(file: File | undefined) {
     if (!file || !team) return;
@@ -106,28 +118,30 @@ export default function Play({ client, view, actor }: Props) {
   let subtitle = 'Кнопка откроется одновременно с началом фрагмента.';
   if (!online) { prompt = 'Возвращаем сигнал.'; subtitle = 'Проверьте Wi-Fi. Телефон переподключится автоматически, ваш счёт сохранён.'; }
   else if (pause) { prompt = 'Небольшая пауза.'; subtitle = 'Кнопка закрыта. Продолжим по сигналу ведущего.'; }
-  else if (mine) { prompt = 'Ваш сигнал — первый!'; subtitle = 'Скажите ответ вслух. Ведущий вас слушает.'; }
-  else if (other) { prompt = 'Слушаем ответ.'; subtitle = `Сейчас отвечает ${capturedTeam?.name ?? 'другая команда'}. Ваше время ещё придёт.`; }
+  else if (mine && view.phase === 'answering') { prompt = 'Успели первыми!'; subtitle = 'Скажите ответ вслух. Ведущий вас слушает.'; }
+  else if (other && view.phase === 'answering') { prompt = 'Слушаем ответ.'; subtitle = `Сейчас отвечает команда «${capturedTeam?.name ?? 'Соперники'}». Ваше время ещё придёт.`; }
   else if (blocked) { prompt = 'Вернёмся на подсказке.'; subtitle = 'Ваш ответ не подошёл. Подождите следующий фрагмент или используйте второй шанс.'; }
-  else if (open) { prompt = view.question?.kind === 'quote' ? 'Узнали фразу? Жмите.' : 'Узнали? Нажимайте.'; subtitle = `${view.question?.points ?? 5} баллов за верный ответ. Говорим после сигнала ведущего.`; }
+  else if (open) { prompt = view.question?.kind === 'quote' ? 'Узнали фразу? Жмите.' : 'Узнали? Нажимайте.'; subtitle = `${points(view.question?.points ?? 5)} за верный ответ. Говорим после сигнала ведущего.`; }
   else if (view.phase === 'correct') { prompt = 'Точно в ноту.'; subtitle = 'Ведущий подтвердил ответ. Баллы уже на табло.'; }
   else if (view.phase === 'reveal') { prompt = 'Вот тот самый ответ.'; subtitle = view.question?.answer ?? 'Ответ на большом экране.'; }
+  else if (['rules', 'round-intro'].includes(view.phase)) { prompt = 'Сейчас начнём!'; subtitle = 'Посмотрите на телевизор: там три коротких правила этого раунда.'; }
   else if (['round-results', 'break'].includes(view.phase)) { prompt = 'Между хитами.'; subtitle = 'Счёт и следующий шаг — на большом экране.'; }
   else if (['winner', 'results', 'nominations', 'podium-third', 'podium-second', 'final-countdown'].includes(view.phase)) { prompt = 'Эта ночь — ваша.'; subtitle = 'Посмотрите на большой экран. Начинается финальная церемония.'; }
+  const buzzerLabel = sending ? 'Отправляем…' : mine ? 'Вы первые' : open ? 'Я знаю!' : 'Ждём сигнал';
 
-  return <main className="show-play-page"><div className="show-play-top"><Brand compact/><span className="show-play-mode">{view.mode === 'rehearsal' ? 'Репетиция' : online ? 'На одной частоте' : 'Нет связи'}</span></div><div className="show-play-team">{avatar ? <img className="show-play-avatar" src={avatar} alt="Фотография команды"/> : <Emblem name={team.emblem} color={team.color}/>}<div className="show-play-team-name">{team.name}<small>{captain ? 'Вы — капитан' : `${actor.name} · участник команды`}</small>{captain && editing && <button className="show-play-profile" onClick={() => setProfile(true)}>Имя, цвет и эмблема</button>}</div><strong className="show-play-score">{team.score}</strong></div>
+  return <main className="show-play-page"><div className="show-play-top"><Brand compact/><span className="show-play-mode">{view.mode === 'rehearsal' ? 'Репетиция' : online ? 'На связи' : 'Нет связи'}</span></div><div className="show-play-team">{avatar ? <img width={46} height={46} className="show-play-avatar" src={avatar} alt="Фотография команды"/> : <Emblem name={team.emblem} color={team.color}/>}<div className="show-play-team-name">{team.name}<small>{captain ? 'Вы — капитан' : `${actor.name} · участник команды`}</small>{captain && editing && <button className="show-play-profile" onClick={() => setProfile(true)}>Имя, цвет и эмблема</button>}</div><strong className="show-play-score">{team.score}</strong></div>
     {!online && <div className="show-play-alert" role="status">Потеряна связь. Кнопка заблокирована до переподключения.</div>}
-    {setup ? <section className="show-play-ready"><span className="show-label">До первого раунда</span><h2>{team.ready ? 'Команда в сборе.' : 'Собрались? Дайте сигнал.'}</h2><p>{captain ? 'Держите этот телефон под рукой. Во время игры кнопкой отвечает только капитан.' : 'Помогайте команде узнавать мелодии. Кнопка ответа находится у капитана.'}</p><div className="show-play-roster">{team.members.map(member => <span key={member.id}>{member.name}{member.role === 'captain' ? ' · капитан' : ''}</span>)}</div>{captain && <button className={`show-button ${team.ready ? '' : 'primary'}`} disabled={sending || !online} onClick={() => send({ type: 'ready', teamId: team.id, ready: !team.ready }, team.ready ? 'Готовность отменена.' : 'Ваш сигнал принят. Ждём остальные команды.')} >{team.ready ? 'Мы готовы · изменить' : 'Команда готова'}</button>}<p className="show-note">Перед каждым раундом на телевизоре появятся три коротких правила. Разбираться во время задания не придётся.</p></section> : <><div className="show-play-round"><span>{view.round?.title ?? 'Финальная церемония'}</span><span>{view.question ? `${view.questionIndex + 1} / ${view.round?.questionCount ?? '—'}` : ''}</span></div><h1 className="show-play-prompt" aria-live="polite">{prompt}</h1><p className="show-play-subtitle">{subtitle}</p>{captain ? <><div className="show-real-buzzer-area"><button className={`show-real-buzzer ${mine ? 'is-captured' : ''}`} onClick={buzz} disabled={!open || sending} aria-label={mine ? 'Ваша команда отвечает' : sending ? 'Отправляем сигнал' : 'Нажать кнопку ответа'}><SignalMark/><span>{sending ? 'Отправляем…' : mine ? 'Вы первые' : open ? 'Я знаю!' : 'Ждём сигнал'}</span></button></div><p className={`show-play-feedback ${failed ? 'is-error' : ''}`} role="status">{message ?? (mine ? 'Говорим вслух. Ждём решения ведущего.' : open ? 'Нажмите один раз. Очередь определяет сервер.' : 'Право ответа появится по сигналу.')}</p></> : <section className="show-spectator"><SignalMark/><p>Вы помогаете команде. Нажатие буззера доступно {team.members.find(m => m.id === team.captainId)?.name ?? 'капитану'}.</p><div className="show-reactions" aria-label="Реакции команды">{['Есть!', 'Ого!', 'Красиво!'].map(reaction => <button key={reaction} disabled={!online || sending} onClick={() => send({ type: 'reaction', reaction, teamId: team.id }, 'Реакция отправлена.')}>{reaction}</button>)}</div><p className="show-play-feedback" role="status">{message}</p></section>}</>}
+    {setup ? <section className="show-play-ready"><span className="show-label">До первого раунда</span><h1>{team.ready ? 'Команда в сборе.' : 'Собрались? Дайте сигнал.'}</h1><p>{captain ? 'Держите этот телефон под рукой. Во время игры кнопкой отвечает только капитан.' : 'Помогайте команде узнавать мелодии. Кнопка ответа находится у капитана.'}</p><div className="show-play-roster">{team.members.map(member => <span key={member.id}>{member.name}{member.role === 'captain' ? ' · капитан' : ''}</span>)}</div>{captain && <button className={`show-button ${team.ready ? '' : 'primary'}`} disabled={sending || !online || profile || help} onClick={() => send({ type: 'ready', teamId: team.id, ready: !team.ready }, team.ready ? 'Готовность отменена.' : 'Ваш сигнал принят. Ждём остальные команды.')} >{team.ready ? 'Мы готовы · изменить' : 'Команда готова'}</button>}<p className="show-note">Перед каждым раундом на телевизоре появятся три коротких правила. Разбираться во время задания не придётся.</p></section> : <><div className="show-play-round"><span>{view.round?.title ?? 'Финальная церемония'}</span><span>{view.question ? `${view.questionIndex + 1} / ${view.round?.questionCount ?? '—'}` : ''}</span></div><h1 className="show-play-prompt" aria-live="polite">{prompt}</h1><p className="show-play-subtitle">{subtitle}</p>{captain ? <><div className="show-real-buzzer-area"><button className={`show-real-buzzer ${mine ? 'is-captured' : ''}`} onClick={buzz} disabled={!open || sending} aria-label={`${buzzerLabel} ${mine ? 'Ваша команда отвечает.' : open ? 'Нажать кнопку ответа.' : 'Кнопка ответа закрыта.'}`}><SignalMark/><span>{buzzerLabel}</span></button></div><p className={`show-play-feedback ${failed ? 'is-error' : ''}`} role="status">{message ?? (mine ? 'Говорим вслух. Ждём решения ведущего.' : open ? 'Нажмите один раз. Очередь определяет сервер.' : 'Право ответа появится по сигналу.')}</p></> : <section className="show-spectator"><SignalMark/><p>Вы помогаете команде. Кнопка ответа — у капитана: {team.members.find(m => m.id === team.captainId)?.name ?? 'ещё не выбран'}.</p><div className="show-reactions" aria-label="Реакции команды">{[{ label: 'Класс!', value: 'applause' }, { label: 'Ого!', value: 'wow' }, { label: 'Ещё!', value: 'fire' }].map(reaction => <button key={reaction.value} disabled={!online || sending} onClick={() => send({ type: 'reaction', reaction: reaction.value, teamId: team.id }, 'Реакция отправлена.')}>{reaction.label}</button>)}</div><p className="show-play-feedback" role="status">{message}</p></section>}</>}
     {captain && !setup && view.settings.abilities && <><div className="show-abilities">{(Object.keys(abilityInfo) as Ability[]).map(ability => {
       const active = ability === 'double' ? team.doubleArmed : ability === 'second' ? team.secondArmed : team.jokerUsedOn === view.question?.id;
       const allowedPhase = ability === 'double' ? view.phase === 'question-ready' : ability === 'second' ? blocked && ['buzz-open', 'wrong'].includes(view.phase) : ['question-ready', 'buzz-open', 'playing'].includes(view.phase);
-      return <button key={ability} className="show-ability" aria-pressed={active} disabled={!team.abilities[ability] || !online || sending || !allowedPhase || view.resolved} title={abilityInfo[ability].description} onClick={() => send({ type: 'ability', ability, teamId: team.id }, ability === 'joker' ? 'Подсказка открыта только вам.' : `${abilityInfo[ability].title} активирован.`)}><strong>{abilityInfo[ability].icon}</strong><span>{abilityInfo[ability].title}</span></button>;
+      return <button key={ability} className="show-ability" aria-pressed={active} disabled={!team.abilities[ability] || !online || sending || profile || help || !allowedPhase || view.resolved} title={abilityInfo[ability].description} onClick={() => send({ type: 'ability', ability, teamId: team.id }, ability === 'joker' ? 'Подсказка открыта только вам.' : `${abilityInfo[ability].title} активирован.`)}><strong>{abilityInfo[ability].icon}</strong><span>{abilityInfo[ability].title}</span></button>;
     })}</div><p className="show-ability-note">Каждая способность — один раз за игру. <button className="show-play-profile" onClick={() => setHelp(true)}>Как это работает</button></p></>}
     {view.jokerHint && captain && <div className="show-joker-hint"><strong>Подсказка только для вас</strong><br/>{view.jokerHint}</div>}
     {setup && message && <p className={`show-play-feedback ${failed ? 'is-error' : ''}`} role="status">{message}</p>}
     {['winner', 'results'].includes(view.phase) && <a className="show-button" href="#/results">Сохранить итоги</a>}
     <p className="show-play-help">{captain ? 'Держите вкладку открытой. Звук идёт с телевизора.' : 'Решение по ответам принимает ведущий.'}</p>
-    {profile && <div className="show-modal-backdrop"><section className="show-modal" role="dialog" aria-modal="true" aria-labelledby="team-profile-title"><div className="show-modal-header"><h2 id="team-profile-title">Характер команды</h2><button className="show-close" onClick={() => setProfile(false)} aria-label="Закрыть настройки команды">×</button></div><form onSubmit={saveProfile}><label className="show-field"><span>Название команды</span><input className="show-input" value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={32} required/></label><span className="show-label">Эмблема</span><div className="show-profile-emblems" role="group" aria-label="Эмблема команды">{['diamond', 'citrus', 'midnight', 'wave', 'star'].map(value => <button key={value} type="button" aria-pressed={emblem === value} onClick={() => setEmblem(value)} aria-label={`Эмблема ${value === 'diamond' ? 'кристалл' : value === 'citrus' ? 'мандарины' : value === 'midnight' ? 'полночь' : value === 'wave' ? 'волна' : 'сигнал'}`}><Emblem name={value} color={color}/></button>)}</div><label className="show-field"><span>Цвет команды</span><input type="color" className="show-color-input" value={color} onChange={event => setColor(event.target.value)}/></label><label className="show-field"><span>Общая фотография · по желанию</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || view.mode === 'rehearsal'} onChange={event => void uploadAvatar(event.target.files?.[0])}/><small>{view.mode === 'rehearsal' ? 'В репетиции используйте встроенную эмблему.' : 'JPEG, PNG или WebP до 8 МБ. Фотография видна вашей команде.'}</small></label>{uploading && <p className="show-note">Загружаем фотографию…</p>}{message && <p className={failed ? 'show-error' : 'show-note'} role="status">{message}</p>}<div className="show-form-actions"><button className="show-button primary" disabled={sending || uploading}>Сохранить команду</button></div></form></section></div>}
-    {help && <div className="show-modal-backdrop"><section className="show-modal" role="dialog" aria-modal="true" aria-labelledby="ability-help-title"><div className="show-modal-header"><h2 id="ability-help-title">Три момента силы</h2><button className="show-close" onClick={() => setHelp(false)} aria-label="Закрыть правила способностей">×</button></div>{(Object.entries(abilityInfo) as [Ability, typeof abilityInfo[Ability]][]).map(([key, info]) => <div key={key}><h3>{info.icon} {info.title}</h3><p className="show-note">{info.description}</p></div>)}<p className="show-note">Золотой трек и финал могут увеличивать цену задания. Итоговый множитель ограничен правилами шоу и всегда виден до ответа.</p><button className="show-button primary" onClick={() => setHelp(false)}>Понятно</button></section></div>}
+    {profile && <div className="show-modal-backdrop"><section className="show-modal" role="dialog" aria-modal="true" aria-labelledby="team-profile-title"><div className="show-modal-header"><h2 id="team-profile-title">Характер команды</h2><button className="show-close" onClick={() => setProfile(false)} aria-label="Закрыть настройки команды">×</button></div><form onSubmit={saveProfile}><label className="show-field"><span>Название команды</span><input name="team-name" autoComplete="off" className="show-input" value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={32} required/></label><span className="show-label">Эмблема</span><div className="show-profile-emblems" role="group" aria-label="Эмблема команды">{['diamond', 'citrus', 'midnight', 'wave', 'star'].map(value => <button key={value} type="button" aria-pressed={emblem === value} onClick={() => setEmblem(value)} aria-label={`Эмблема ${value === 'diamond' ? 'кристалл' : value === 'citrus' ? 'мандарины' : value === 'midnight' ? 'полночь' : value === 'wave' ? 'волна' : 'сигнал'}`}><Emblem name={value} color={color}/></button>)}</div><label className="show-field"><span>Цвет команды</span><input name="team-color" type="color" className="show-color-input" value={color} onChange={event => setColor(event.target.value)}/></label><label className="show-field"><span id="team-avatar-label">Общая фотография · по желанию</span><input aria-labelledby="team-avatar-label" aria-describedby="team-avatar-help" name="team-avatar" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || view.mode === 'rehearsal'} onChange={event => void uploadAvatar(event.target.files?.[0])}/><small id="team-avatar-help">{view.mode === 'rehearsal' ? 'В репетиции используйте встроенную эмблему.' : 'JPEG, PNG или WebP до 8 МБ. Фотография видна вашей команде.'}</small></label>{uploading && <p className="show-note">Загружаем фотографию…</p>}{message && <p className={failed ? 'show-error' : 'show-note'} role="status">{message}</p>}<div className="show-form-actions"><button className="show-button primary" disabled={sending || uploading}>Сохранить команду</button></div></form></section></div>}
+    {help && <div className="show-modal-backdrop"><section className="show-modal" role="dialog" aria-modal="true" aria-labelledby="ability-help-title"><div className="show-modal-header"><h2 id="ability-help-title">Три момента силы</h2><button className="show-close" onClick={() => setHelp(false)} aria-label="Закрыть правила способностей">×</button></div>{(Object.entries(abilityInfo) as [Ability, typeof abilityInfo[Ability]][]).map(([key, info]) => <div key={key}><h3>{info.icon} {info.title}</h3><p className="show-note">{info.description}</p></div>)}<p className="show-note">Золотой трек и финал могут увеличивать цену задания. Общий множитель не превышает ×4 и всегда виден до ответа.</p><button className="show-button primary" onClick={() => setHelp(false)}>Понятно</button></section></div>}
   </main>;
 }

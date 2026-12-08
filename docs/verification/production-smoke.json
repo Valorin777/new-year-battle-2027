@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-08T11:31:35.966Z",
+  "scope": "Production static subpath, offline shell, Chromium/WebKit, controlled headless timing",
+  "browsers": [
+    {
+      "name": "chromium",
+      "subpath": true,
+      "reload": true,
+      "fullRehearsal": true,
+      "png": true,
+      "audioUnlocked": true,
+      "offline": true,
+      "overflow": false,
+      "reducedMotionRunningAnimations": 0,
+      "frameTiming": {
+        "phase": "results",
+        "frames": 181,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000728,
+        "maxMs": 16.800000000000182,
+        "gapsOver34ms": 0
+      },
+      "pageErrors": []
+    },
+    {
+      "name": "webkit",
+      "subpath": true,
+      "reload": true,
+      "fullRehearsal": true,
+      "png": true,
+      "audioUnlocked": true,
+      "offline": false,
+      "overflow": false,
+      "reducedMotionRunningAnimations": 0,
+      "frameTiming": {
+        "phase": "results",
+        "frames": 90,
+        "medianMs": 33,
+        "p95Ms": 35,
+        "maxMs": 35,
+        "gapsOver34ms": 6
+      },
+      "pageErrors": []
+    }
+  ]
+}

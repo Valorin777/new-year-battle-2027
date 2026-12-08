@@ -1,0 +1,18 @@
+{
+  "encodedBytes": 52920044,
+  "sourceDecodedBytes": 115200000,
+  "sourceDuration": 300,
+  "sampleRate": 48000,
+  "retainedWindowSeconds": 28.000041666666668,
+  "retainedFirstBytes": 10752016,
+  "sourceOffset": 120.125,
+  "firstSample": -0.0298771895468235,
+  "expectedFirstSample": -0.029875000000000013,
+  "offsetError": 0.0000021895468234889304,
+  "preparationMs": 428.80000001192093,
+  "halfSecondPlaybackMs": 498.30000001192093,
+  "revealReusedSegment": true,
+  "cacheCount": 4,
+  "cacheBytes": 43008064,
+  "outOfRangeRejected": true
+}

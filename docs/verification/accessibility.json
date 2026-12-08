@@ -1,0 +1,580 @@
+{
+  "findings": [
+    {
+      "label": "home",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "join",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "admin",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 13
+        }
+      ]
+    },
+    {
+      "label": "tv-audio-gate",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 19
+        }
+      ]
+    },
+    {
+      "label": "tv",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 14
+        }
+      ]
+    },
+    {
+      "label": "captain",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "label": "spectator",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "label": "design",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 2
+        }
+      ]
+    },
+    {
+      "label": "home-login-modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "captain-profile-modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "label-content-name-mismatch",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "captain-buzz-open",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "spectator-buzz-open",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-prohibited-attr",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "captain-help-modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "label-content-name-mismatch",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "label": "captain-captured",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "label": "tv-results",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 19
+        }
+      ]
+    },
+    {
+      "label": "results",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 5
+        }
+      ]
+    },
+    {
+      "label": "results-mobile320",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 5
+        }
+      ]
+    },
+    {
+      "label": "host",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 8
+        }
+      ]
+    },
+    {
+      "label": "captain-offline",
+      "violations": [],
+      "incomplete": []
+    }
+  ],
+  "checks": [
+    {
+      "label": "login-focus-password",
+      "pass": true
+    },
+    {
+      "label": "login-trap-backward",
+      "pass": true
+    },
+    {
+      "label": "login-trap-forward",
+      "pass": true
+    },
+    {
+      "label": "login-inline-error-focus",
+      "pass": true
+    },
+    {
+      "label": "login-return-focus",
+      "pass": true
+    },
+    {
+      "label": "skip-keeps-route",
+      "pass": true
+    },
+    {
+      "label": "skip-focuses-main",
+      "pass": true
+    },
+    {
+      "label": "profile-focus",
+      "pass": true
+    },
+    {
+      "label": "profile-trap-backward",
+      "pass": true
+    },
+    {
+      "label": "ready-disabled-under-modal",
+      "pass": true
+    },
+    {
+      "label": "profile-return-focus",
+      "pass": true
+    },
+    {
+      "label": "lobby-no-hidden-buzzer",
+      "pass": true
+    },
+    {
+      "label": "question-ready-native-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "disabled-click-no-command",
+      "pass": true
+    },
+    {
+      "label": "buzz-open-enabled",
+      "pass": true,
+      "details": {
+        "disabled": false,
+        "name": "Я знаю! Нажать кнопку ответа.",
+        "visible": "Я знаю!"
+      }
+    },
+    {
+      "label": "spectator-no-hidden-buzzer",
+      "pass": true
+    },
+    {
+      "label": "buzzer-disabled-under-help",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "help-closed-buzzer-enabled",
+      "pass": true,
+      "details": {
+        "disabled": false,
+        "name": "Я знаю! Нажать кнопку ответа.",
+        "visible": "Я знаю!"
+      }
+    },
+    {
+      "label": "keyboard-space-buzz-accepted",
+      "pass": true
+    },
+    {
+      "label": "captured-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Вы первые Ваша команда отвечает.",
+        "visible": "Вы первые"
+      }
+    },
+    {
+      "label": "wrong-blocked-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "blocked-buzz-open-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "second-chance-enabled",
+      "pass": true,
+      "details": {
+        "disabled": false,
+        "name": "Я знаю! Нажать кнопку ответа.",
+        "visible": "Я знаю!"
+      }
+    },
+    {
+      "label": "other-team-captured-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "paused-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "technical-pause-disabled",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "name": "Ждём сигнал Кнопка ответа закрыта.",
+        "visible": "Ждём сигнал"
+      }
+    },
+    {
+      "label": "prefers-reduced-motion",
+      "pass": true,
+      "details": {
+        "animation": "none",
+        "transition": "0s"
+      }
+    },
+    {
+      "label": "quote-no-audio-race-1",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-1",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-1",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-2",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-2",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-2",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-3",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-3",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-3",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-4",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-4",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-4",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-5",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-5",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-5",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-6",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-6",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-6",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-7",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-7",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-7",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-8",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-8",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-8",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-9",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-9",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-9",
+      "pass": true
+    },
+    {
+      "label": "quote-no-audio-race-10",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "quote-no-false-ack-10",
+      "pass": true
+    },
+    {
+      "label": "quote-no-error-banner-10",
+      "pass": true
+    },
+    {
+      "label": "pre-offline-enabled",
+      "pass": true
+    },
+    {
+      "label": "buzzer-keyboard-focus-visible",
+      "pass": true,
+      "details": {
+        "focused": true,
+        "visible": true,
+        "outline": "3px solid rgb(7, 63, 55)",
+        "offset": "17px"
+      }
+    },
+    {
+      "label": "audioquote-shows-spectrum",
+      "pass": true
+    },
+    {
+      "label": "audioquote-preparation-heading",
+      "pass": true
+    },
+    {
+      "label": "secondary-tv-busy-visible",
+      "pass": true
+    },
+    {
+      "label": "only-one-tv-started-audio",
+      "pass": true,
+      "details": {
+        "primary": 1,
+        "secondary": 0,
+        "secondaryContexts": [
+          "suspended"
+        ]
+      }
+    },
+    {
+      "label": "new-cue-replay-lease",
+      "pass": true
+    },
+    {
+      "label": "textquote-remains-open-without-audio",
+      "pass": true,
+      "details": {
+        "phase": "buzz-open",
+        "audioReady": true
+      }
+    },
+    {
+      "label": "textquote-shows-words",
+      "pass": true
+    },
+    {
+      "label": "textquote-no-error",
+      "pass": true
+    },
+    {
+      "label": "captain-socket-found",
+      "pass": true
+    },
+    {
+      "label": "offline-native-disabled",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "verificationLimits": [
+    "Axe incomplete results require manual review; gradients, occlusion and canvas were not certified by the automated run.",
+    "Actual VoiceOver/NVDA screen-reader output was not tested.",
+    "Host/Admin inactive tabs, emergency production dialogs and keyboard remapping were not exhaustively audited.",
+    "Offline test used a real server-side Socket.IO disconnect of the captain connection; whole Wi-Fi or server power loss was not retested here."
+  ],
+  "previousRaceFailureReport": "before-quote-race-fix.json"
+}

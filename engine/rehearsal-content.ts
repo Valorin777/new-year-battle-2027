@@ -33,7 +33,7 @@ const make = (round: typeof descriptions[number], index: number): Question => ({
 
 /** Only this wholly original pack may be imported by the static client. Never import server/content.ts. */
 export const rehearsalScenario: Scenario = {
-  schemaVersion: 1, title: 'Полярный сигнал — репетиция', date: '2027-01-01',
+  schemaVersion: 1, title: 'Ёлки, это баттл! — репетиция', date: '2027-01-01',
   settings: structuredClone(defaultSettings),
   rounds: descriptions.map(round => ({
     id: round.id, title: round.title, subtitle: round.subtitle,

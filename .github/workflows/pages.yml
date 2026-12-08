@@ -1,4 +1,4 @@
-name: Publish design gallery to GitHub Pages
+name: Verify and publish New Year Battle
 
 on:
   push:
@@ -27,8 +27,18 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Build static gallery
+      - name: Verify game engine and server
+        run: npm test
+      - name: Build application
         run: npm run build
+      - name: Install browser for show verification
+        run: npx playwright install --with-deps chromium webkit
+      - name: Play a complete show in the browser
+        run: npm run test:e2e
+      - name: Verify browser persistence and recovery
+        run: npm run test:storage
+      - name: Verify static hosting and offline rehearsal
+        run: npm run verify:production
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

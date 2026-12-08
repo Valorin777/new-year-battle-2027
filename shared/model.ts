@@ -9,10 +9,12 @@ export interface Question {
   joker: string; phrase?: string; mediaId: string | null; start: number; durations: number[];
   playbackRate: number; volume: number; enabled: boolean; reserve?: boolean;
   goldenEligible: boolean; difficulty: 'easy' | 'medium' | 'hard'; source?: string;
+  pointsByHint?: number[]; revealAnimation?: 'ribbon' | 'burst' | 'flip';
 }
 export interface Round {
   id: string; title: string; subtitle: string; description: string;
   instructions: string[]; hostNotes: string; multiplier: number; questions: Question[];
+  introSeconds?: number; transition?: 'ribbon' | 'cut' | 'sweep';
 }
 export interface ShowSettings {
   answerSeconds: number; countdownSeconds: number; breakSeconds: number; revealSeconds: number;
@@ -31,6 +33,7 @@ export interface Team {
   abilities: Record<Ability, boolean>; doubleArmed: boolean; secondArmed: boolean;
   jokerUsedOn: string | null; correctAnswers: number; fastestBuzz: number | null;
   roundScores: Record<string, number>;
+  wrongAnswers?: number;
 }
 export interface AuditEvent {
   id: string; at: number; type: string; text: string; teamId?: string; delta?: number;
@@ -54,13 +57,16 @@ export interface AudioCue {
 export interface PublicQuestion {
   id: string; kind: QuestionKind; label: string; words: string[]; duration: number;
   points: number; answer?: string; mediaReady: boolean; cue?: AudioCue;
+  revealAnimation?: 'ribbon' | 'burst' | 'flip';
 }
 export interface PublicRound {
   id: string; title: string; subtitle: string; description: string;
   instructions: string[]; multiplier: number; number: number; total: number;
   questionCount: number;
+  introSeconds?: number; transition?: 'ribbon' | 'cut' | 'sweep';
 }
 export interface ServerHealth {
+  virtualTV?: boolean;
   online: boolean; tvConnected: boolean; tvAudioReady: boolean; hostCount: number;
   captainCount: number; serverTime: number; serverUrl?: string; joinCode?: string;
   missingMedia: number; readyQuestions: number; totalQuestions: number;
@@ -70,7 +76,7 @@ export interface GameView extends Omit<GameState, 'questionScores' | 'goldenQues
   golden: boolean; jokerHint?: string; health: ServerHealth;
   privateQuestion?: Question | null; nextQuestion?: Question | null; scenario?: Scenario;
 }
-export type CommandType = 'start' | 'next' | 'skipIntro' | 'ready' | 'play' | 'audioReady' | 'audioEnded' | 'buzz' | 'answer' | 'hint' | 'reveal' | 'pause' | 'resume' | 'skip' | 'replay' | 'undo' | 'adjustScore' | 'ability' | 'setTeam' | 'assignCaptain' | 'special' | 'scene' | 'autopilot' | 'reset' | 'finale' | 'reaction' | 'setSettings' | 'tick';
+export type CommandType = 'start' | 'next' | 'skipIntro' | 'ready' | 'play' | 'audioClaim' | 'audioReady' | 'audioEnded' | 'buzz' | 'answer' | 'hint' | 'reveal' | 'pause' | 'resume' | 'skip' | 'replay' | 'undo' | 'adjustScore' | 'ability' | 'setTeam' | 'assignCaptain' | 'special' | 'scene' | 'autopilot' | 'reset' | 'finale' | 'reaction' | 'setSettings' | 'tick';
 export interface GameCommand {
   type: CommandType; cueId?: string; teamId?: string; correct?: boolean; delta?: number; ability?: Ability;
   name?: string; color?: string; emblem?: string; avatarId?: string; memberId?: string;

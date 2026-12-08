@@ -7,6 +7,8 @@ import type { Actor, AuthSession, GameState, Scenario, MediaRecord } from '../sh
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 export class Store {
   readonly db: DatabaseSync;
+  private depth = 0;
+  private savepoint = 0;
   constructor(path: string) {
     mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
@@ -15,10 +17,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,actor TEXT NOT NULL,gameId TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS commands(gameId TEXT NOT NULL,actorId TEXT NOT NULL,eventId TEXT NOT NULL,result TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(gameId,actorId,eventId));
       CREATE TABLE IF NOT EXISTS undo(id INTEGER PRIMARY KEY AUTOINCREMENT,gameId TEXT NOT NULL,state TEXT NOT NULL,at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,record TEXT NOT NULL,path TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,record TEXT NOT NULL,path TEXT NOT NULL,gameId TEXT NOT NULL DEFAULT 'live');
+      CREATE TABLE IF NOT EXISTS media_aliases(gameId TEXT NOT NULL,sourceId TEXT NOT NULL,targetId TEXT NOT NULL,PRIMARY KEY(gameId,sourceId));
       CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY,gameId TEXT NOT NULL,state TEXT NOT NULL,scenario TEXT NOT NULL,at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,record TEXT NOT NULL);
     `);
+    const columns = this.db.prepare('PRAGMA table_info(media)').all() as { name: string }[];
+    if (!columns.some(column => column.name === 'gameId')) this.db.exec("ALTER TABLE media ADD COLUMN gameId TEXT NOT NULL DEFAULT 'live'");
   }
   load(id: string): { state: GameState; scenario: Scenario } | null {
     const row = this.db.prepare('SELECT state,scenario FROM games WHERE id=?').get(id) as { state: string; scenario: string } | undefined;
@@ -28,8 +33,12 @@ export class Store {
     this.db.prepare('INSERT INTO games VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,scenario=excluded.scenario,updated=excluded.updated').run(state.id, JSON.stringify(state), JSON.stringify(scenario), Date.now());
   }
   transaction<T>(fn: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try { const result = fn(); this.db.exec('COMMIT'); return result; } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+    const outer = this.depth === 0;
+    const name = `nyb_${++this.savepoint}`;
+    this.db.exec(outer ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${name}`); this.depth++;
+    try { const result = fn(); this.db.exec(outer ? 'COMMIT' : `RELEASE ${name}`); return result; }
+    catch (error) { this.db.exec(outer ? 'ROLLBACK' : `ROLLBACK TO ${name}`); if (!outer) this.db.exec(`RELEASE ${name}`); throw error; }
+    finally { this.depth--; }
   }
   session(actor: Actor, gameId: string): AuthSession {
     const token = randomBytes(32).toString('base64url');
@@ -53,22 +62,32 @@ export class Store {
   recordCommand(gameId: string, actorId: string, eventId: string, result: unknown) {
     this.db.prepare('INSERT INTO commands VALUES(?,?,?,?,?)').run(gameId, actorId, eventId, JSON.stringify(result), Date.now());
   }
-  pushUndo(state: GameState) {
-    this.db.prepare('INSERT INTO undo(gameId,state,at) VALUES(?,?,?)').run(state.id, JSON.stringify(state), Date.now());
+  audit(gameId: string) {
+    return (this.db.prepare('SELECT actorId,eventId,result,at FROM commands WHERE gameId=? ORDER BY at DESC LIMIT 2000').all(gameId) as { actorId: string; eventId: string; result: string; at: number }[]).map(row => ({ actorId: row.actorId, eventId: row.eventId, at: row.at, ...JSON.parse(row.result) }));
+  }
+  pushUndo(state: GameState, commandType?: string) {
+    this.db.prepare('INSERT INTO undo(gameId,state,at) VALUES(?,?,?)').run(state.id, JSON.stringify({ state, commandType }), Date.now());
     this.db.prepare('DELETE FROM undo WHERE gameId=? AND id NOT IN (SELECT id FROM undo WHERE gameId=? ORDER BY id DESC LIMIT 100)').run(state.id, state.id);
   }
-  popUndo(gameId: string): GameState | null {
+  popUndo(gameId: string): { state: GameState; commandType?: string } | null {
     const row = this.db.prepare('SELECT id,state FROM undo WHERE gameId=? ORDER BY id DESC LIMIT 1').get(gameId) as { id: number; state: string } | undefined;
     if (!row) return null;
     this.db.prepare('DELETE FROM undo WHERE id=?').run(row.id);
-    return JSON.parse(row.state);
+    const saved = JSON.parse(row.state);
+    return saved.state ? saved : { state: saved };
   }
-  putMedia(record: MediaRecord, path: string) { this.db.prepare('INSERT INTO media VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record,path=excluded.path').run(record.id, JSON.stringify(record), path); }
-  getMedia(id: string): { record: MediaRecord; path: string } | null {
-    const row = this.db.prepare('SELECT record,path FROM media WHERE id=?').get(id) as { record: string; path: string } | undefined;
+  putMedia(record: MediaRecord, path: string, gameId = 'live') { this.db.prepare('INSERT INTO media(id,record,path,gameId) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record,path=excluded.path,gameId=excluded.gameId').run(record.id, JSON.stringify(record), path, gameId); }
+  aliasMedia(gameId: string, sourceId: string, targetId: string) { this.db.prepare('INSERT INTO media_aliases VALUES(?,?,?) ON CONFLICT(gameId,sourceId) DO UPDATE SET targetId=excluded.targetId').run(gameId, sourceId, targetId); }
+  resolveMediaId(gameId: string, id: string): string {
+    let current = id; const seen = new Set<string>();
+    for (let i = 0; i < 32; i++) { if (seen.has(current)) break; seen.add(current); const row = this.db.prepare('SELECT targetId FROM media_aliases WHERE gameId=? AND sourceId=?').get(gameId, current) as { targetId: string } | undefined; if (!row) break; current = row.targetId; }
+    return current;
+  }
+  getMedia(id: string, gameId?: string): { record: MediaRecord; path: string } | null {
+    const row = (gameId ? this.db.prepare('SELECT record,path FROM media WHERE id=? AND gameId=?').get(id, gameId) : this.db.prepare('SELECT record,path FROM media WHERE id=?').get(id)) as { record: string; path: string } | undefined;
     return row ? { record: JSON.parse(row.record), path: row.path } : null;
   }
-  media(): MediaRecord[] { return (this.db.prepare('SELECT record FROM media').all() as { record: string }[]).map(row => JSON.parse(row.record)); }
+  media(gameId?: string): MediaRecord[] { return ((gameId ? this.db.prepare('SELECT record FROM media WHERE gameId=?').all(gameId) : this.db.prepare('SELECT record FROM media').all()) as { record: string }[]).map(row => JSON.parse(row.record)); }
   removeMedia(id: string) { this.db.prepare('DELETE FROM media WHERE id=?').run(id); }
   backup(state: GameState, scenario: Scenario) {
     const id = randomBytes(10).toString('hex'); const at = Date.now();
@@ -81,9 +100,9 @@ export class Store {
     return row ? { state: JSON.parse(row.state), scenario: JSON.parse(row.scenario) } : null;
   }
   archive(state: GameState, scenario: Scenario) {
-    const record = { id: state.id + ':' + state.startedAt, startedAt: state.startedAt, title: scenario.title, winnerIds: state.winnerIds, scores: state.teams.map(t => ({ id: t.id, name: t.name, score: t.score })), achievements: state.achievements };
+    const record = { id: state.id + ':' + state.startedAt, gameId: state.id, startedAt: state.startedAt, title: scenario.title, winnerIds: state.winnerIds, scores: state.teams.map(t => ({ id: t.id, name: t.name, score: t.score })), achievements: state.achievements };
     this.db.prepare('INSERT INTO history VALUES(?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record').run(record.id, JSON.stringify(record));
   }
-  history() { return (this.db.prepare('SELECT record FROM history ORDER BY rowid DESC LIMIT 100').all() as { record: string }[]).map(row => JSON.parse(row.record)); }
+  history(gameId?: string) { return (this.db.prepare('SELECT record FROM history ORDER BY rowid DESC LIMIT 100').all() as { record: string }[]).map(row => JSON.parse(row.record)).filter(record => !gameId || record.gameId === gameId || record.id.startsWith(gameId + ':')); }
   close() { this.db.close(); }
 }

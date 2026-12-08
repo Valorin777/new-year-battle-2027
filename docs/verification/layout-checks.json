@@ -1,0 +1,107 @@
+{
+  "report": [
+    {
+      "phase": "intro",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "rules",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "round-intro",
+      "round": 3,
+      "issues": []
+    },
+    {
+      "phase": "question-ready",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "buzz-open",
+      "round": 2,
+      "issues": []
+    },
+    {
+      "phase": "question-ready",
+      "round": 4,
+      "issues": []
+    },
+    {
+      "phase": "reveal",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "round-results",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "nominations",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "phase": "winner",
+      "round": 0,
+      "issues": []
+    },
+    {
+      "fourK": {
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "top": 0,
+          "right": 3840,
+          "bottom": 2160,
+          "left": 0
+        },
+        "scroll": 3840,
+        "inner": 3840
+      }
+    },
+    {
+      "resultsMobile": {
+        "scroll": 320,
+        "inner": 320
+      },
+      "download": "new-year-battle-2027-polar.png"
+    }
+  ],
+  "errors": [],
+  "audio": {
+    "tvUnlocked": [
+      "running"
+    ],
+    "tvAfterLeaving": [
+      "closed"
+    ],
+    "labUnlocked": [
+      "closed",
+      "running"
+    ],
+    "labAfterLeaving": [
+      "closed",
+      "closed"
+    ],
+    "halfSecondCueMs": 506,
+    "playbackRate": 1.75,
+    "trimGain": 1.5,
+    "pendingPlayCancelledByPause": true,
+    "allContextsClosedAfterDestroy": true
+  },
+  "roulette": {
+    "durationMs": 950,
+    "startTransform": "matrix(1, 0, 0, 1, 0, 0)",
+    "endTransform": "matrix(1, 0, 0, 1, 0, -368.64)",
+    "actualKind": "cartoon",
+    "visibleSelectedFormat": "Мультфильм",
+    "browserErrors": []
+  }
+}

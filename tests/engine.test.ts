@@ -22,6 +22,15 @@ function open(state = ready(), pack = rehearsalScenario, now = 1000) {
   state = step(state, { type: 'play' }, host, pack, now);
   return step(state, { type: 'audioReady', ready: true }, tv, pack, now);
 }
+function privateFixture(): Scenario {
+  const pack = structuredClone(rehearsalScenario);
+  pack.rounds[0]!.questions[0]!.answer = 'PRIVATE_FIXTURE_AUDIO';
+  pack.rounds[0]!.questions[0]!.source = 'never-send-this-original.wav';
+  pack.rounds[0]!.questions[1]!.answer = 'PRIVATE_FUTURE_ANSWER';
+  pack.rounds[2]!.questions[0]!.phrase = 'Скоро друзья поймают первый праздничный сигнал';
+  pack.rounds[2]!.questions[0]!.answer = 'PRIVATE_TEXT_STORY';
+  return pack;
+}
 const code = (fn: () => unknown) => { try { fn(); } catch (error) { return error instanceof GameError ? error.code : 'OTHER'; } return null; };
 
 describe('content contract and validation', () => {
@@ -32,7 +41,7 @@ describe('content contract and validation', () => {
   });
   it('keeps actual answers out of the original rehearsal pack', () => {
     const rehearsal = JSON.stringify(rehearsalScenario);
-    expect(rehearsal).not.toContain('Happy New Year'); expect(rehearsal).not.toContain('Last Christmas');
+    expect(rehearsal).not.toContain('PRIVATE_FIXTURE_AUDIO'); expect(rehearsal).not.toContain('PRIVATE_FUTURE_ANSWER');
     expect(rehearsalScenario.rounds.flatMap(r => r.questions)).toHaveLength(36);
   });
   it('rejects duplicate IDs, bad playback and empty quote payloads', () => {
@@ -173,23 +182,23 @@ describe('abilities, multipliers and private hints', () => {
     expect(viewFor(state, rehearsalScenario, spectator, health).jokerHint).toBeUndefined();
   });
   it('does not expose answers, future media, full phrases or source filenames to participants', () => {
-    const state = ready(defaultScenario);
+    const pack = privateFixture(); const state = ready(pack);
     for (const role of [captain(), spectator, tv]) {
-      const publicView = viewFor(state, defaultScenario, role, health);
+      const publicView = viewFor(state, pack, role, health);
       expect(publicView.privateQuestion).toBeUndefined(); expect(publicView.scenario).toBeUndefined(); expect(publicView.nextQuestion).toBeUndefined();
-      const encoded = JSON.stringify(publicView); expect(encoded).not.toContain('Happy New Year'); expect(encoded).not.toContain('Last Christmas');
-      expect(encoded).not.toContain('Какая гадость'); expect(encoded).not.toContain('goldenQuestionId');
+      const encoded = JSON.stringify(publicView); expect(encoded).not.toContain('PRIVATE_FIXTURE_AUDIO'); expect(encoded).not.toContain('PRIVATE_FUTURE_ANSWER');
+      expect(encoded).not.toContain('Скоро друзья'); expect(encoded).not.toContain('never-send-this-original.wav'); expect(encoded).not.toContain('goldenQuestionId');
     }
-    expect(viewFor(state, defaultScenario, host, health).privateQuestion?.answer).toContain('Happy New Year');
+    expect(viewFor(state, pack, host, health).privateQuestion?.answer).toBe('PRIVATE_FIXTURE_AUDIO');
   });
   it('reveals only the official current answer and the next word count', () => {
-    let state = ready(defaultScenario); state.roundIndex = 2;
-    state = step(state, { type: 'play' }, host, defaultScenario);
-    expect(viewFor(state, defaultScenario, captain(), health).question?.words).toEqual(['Какая']);
-    state = step(state, { type: 'hint' }, host, defaultScenario); state = step(state, { type: 'play' }, host, defaultScenario);
-    expect(viewFor(state, defaultScenario, captain(), health).question?.words).toEqual(['Какая', 'гадость']);
-    state = step(state, { type: 'reveal' }, host, defaultScenario);
-    expect(viewFor(state, defaultScenario, captain(), health).question?.answer).toContain('Ирония судьбы');
+    const pack = privateFixture(); let state = ready(pack); state.roundIndex = 2;
+    state = step(state, { type: 'play' }, host, pack);
+    expect(viewFor(state, pack, captain(), health).question?.words).toEqual(['Скоро']);
+    state = step(state, { type: 'hint' }, host, pack); state = step(state, { type: 'play' }, host, pack);
+    expect(viewFor(state, pack, captain(), health).question?.words).toEqual(['Скоро', 'друзья']);
+    state = step(state, { type: 'reveal' }, host, pack);
+    expect(viewFor(state, pack, captain(), health).question?.answer).toBe('PRIVATE_TEXT_STORY');
   });
 });
 
@@ -282,4 +291,17 @@ describe('pause, control and finish', () => {
     const stale = { type: 'audioReady', cueId: oldCue } as GameCommand;
     expect(step(state, stale, tv)).toBe(state); expect(state.audioReady).toBe(false);
   });
+  it('applies edited points and scene settings to the authoritative views', () => {
+    const pack = structuredClone(rehearsalScenario);
+    pack.rounds[0]!.questions[0]!.pointsByHint = [7, 6, 4, 2, 1];
+    pack.rounds[0]!.questions[0]!.revealAnimation = 'flip';
+    pack.rounds[0]!.introSeconds = 6; pack.rounds[0]!.transition = 'sweep'; pack.rounds[0]!.multiplier = 2;
+    let state = ready(pack); state.goldenQuestionId = null; state.teams[0]!.doubleArmed = true;
+    expect(calculatePoints(state, pack, 'polar')).toBe(28);
+    const view = viewFor(state, pack, tv, health);
+    expect(view.question?.revealAnimation).toBe('flip'); expect(view.round?.introSeconds).toBe(6); expect(view.round?.transition).toBe('sweep');
+    state.phase = 'round-intro'; state.deadline = null; state = step(state, { type: 'autopilot', enabled: true }, host, pack, 1000);
+    expect(state.deadline).toBe(7000);
+  });
+
 });
