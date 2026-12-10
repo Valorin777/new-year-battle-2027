@@ -26,6 +26,7 @@ const rounds = [
   ["Звук кино", "Вспоминаем фильмы по музыке."],
   ["Знакомые слова", "Узнаём кино по открывающейся фразе."],
   ["Назад в детство", "Хиты из ваших первых плееров."],
+  ["Кино в миниатюре", "Узнаём истории по фигуркам Funko Pop."],
   ["Финальный хаос", "Неожиданные форматы и двойные баллы."],
 ];
 
@@ -246,8 +247,8 @@ export default function Home({ client, view, actor, onSession }: Props) {
           </button>
         </div>
         <p className="show-note">
-          На телефоне — кнопка команды. На телевизоре — музыка и шоу. Ведущему
-          остаётся принимать ответы.
+          На телефоне — поиск и ответы команды. На телевизоре — музыка и шоу. Ведущему
+          остаётся смотреть, слушать и поддерживать команды.
         </p>
         {config.openAdmin && <p className="show-note"><a href="#/tour">Посмотреть автопрогон</a> — телевизор и телефон, команды играют сами.</p>}
         {connected && (
@@ -276,7 +277,7 @@ export default function Home({ client, view, actor, onSession }: Props) {
           <span>Свои люди / 2027</span>
         </div>
       </section>
-      <section className="show-home-plan" aria-label="Пять раундов шоу">
+      <section className="show-home-plan" aria-label="Шесть раундов шоу">
         {rounds.map(([title, description], index) => (
           <div key={title} className="show-home-round">
             <span>{String(index + 1).padStart(2, "0")}</span>
@@ -286,7 +287,7 @@ export default function Home({ client, view, actor, onSession }: Props) {
         ))}
       </section>
       <footer className="show-home-footer">
-        <span>5 раундов · 36 заданий · друзья на весь год</span>
+        <span>6 раундов · 44 задания · друзья на весь год</span>
         <span>Нажмите «Начать шоу». Переходы и баллы — автоматически.</span>
       </footer>
       {dialog && (

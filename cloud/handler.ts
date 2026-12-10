@@ -1,3 +1,4 @@
+import { restoreAnswerClock } from '../shared/answer-clock';
 import { applyCommand, currentQuestion, viewFor } from '../engine/index';
 import { commandSchema, joinSchema, loginSchema, metadataSchema, scenarioSchema, validateSnapshot } from '../shared/schema';
 import { randomId } from '../shared/id';
@@ -35,7 +36,7 @@ export type RevisionSubscribe = (listener: (event: RevisionSignal) => void) => P
 export interface CloudOptions { frontendURL: string; joinCode?: string; allowedOrigins?: string[]; enableDeezer?: boolean; openAdmin?: boolean; now?: () => number; fetcher?: typeof fetch; subscribe?: RevisionSubscribe }
 const staff = (a: Actor) => a.role === 'admin' || a.role === 'host';
 const undoable = new Set(['buzz','answer','adjustScore','hint','next','skip','replay','ability','special','scene','setTeam','assignCaptain','finale','start']);
-const noRevision = new Set(['buzz','reaction','audioClaim','audioReady','audioEnded','ready','pause']);
+const noRevision = new Set(['buzz','submitAnswer','reaction','audioClaim','audioReady','audioEnded','ready','pause']);
 const editable = (s: GameState) => ['intro','lobby','paused','technical-pause','break','results'].includes(s.phase);
 export async function tokenHash(token: string): Promise<string> { return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))].map(n=>n.toString(16).padStart(2,'0')).join(''); }
 function newToken() { return [...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join(''); }
@@ -48,8 +49,8 @@ function archive(g: CloudGame) {
   if(g.state.phase!=='results'||g.state.startedAt===null)return;
   const id=g.id+':'+g.state.startedAt;g.history=[...g.history.filter(h=>h.id!==id).slice(-49),{id,gameId:g.id,startedAt:g.state.startedAt,title:g.scenario.title,winnerIds:g.state.winnerIds,scores:g.state.teams.map(t=>({id:t.id,name:t.name,score:t.score})),achievements:g.state.achievements}];
 }
-function restore(g: CloudGame, state: GameState, scenario: Scenario, now: number) {
-  addBackup(g,now); const s=structuredClone(state);s.id=g.id;s.mode='live';s.revision=g.revision+1;s.settings.autopilot=false;
+function restore(g: CloudGame, state: GameState, scenario: Scenario, now: number, savedAt?: number) {
+  addBackup(g,now); const s=structuredClone(state);restoreAnswerClock(s,now,savedAt);s.id=g.id;s.mode='live';s.revision=g.revision+1;s.settings.autopilot=false;
   s.teams.forEach(t=>{const current=g.state.teams.find(x=>x.id===t.id)!;t.members=structuredClone(current.members);t.captainId=current.captainId;t.ready=current.ready;});
   const target=['paused','technical-pause'].includes(s.phase)?s.resumePhase??'question-ready':s.phase;
   s.resumePhase=['playing','buzz-open'].includes(target)?'question-ready':target;s.phase='technical-pause';s.audioReady=false;s.audioStartedAt=null;s.audioEndedAt=null;s.audioCueId=randomId();
@@ -63,7 +64,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
   const cache=new Map<number,{url:string;until:number}>();
   const available=(m:CloudMedia)=>!m.deleted_at&&(!('provider'in m.source)||options.enableDeezer===true);
   async function mediaProblem(g:CloudGame,media:CloudMedia[]) {
-    const q=currentQuestion(g.state,g.scenario);if(!q||q.kind==='quote'&&!q.mediaId)return null;
+    const q=currentQuestion(g.state,g.scenario);if(!q||q.image&&!q.mediaId||q.kind==='quote'&&!q.mediaId)return null;
     const m=media.find(m=>m.id===q.mediaId&&available(m))?.record;
     if(!m||m.kind!=='audio'||!m.valid||m.duration===null)return 'Для этого задания нет проверенного аудио. Проверьте медиатеку.';
     if(q.start+Math.max(...q.durations)*q.playbackRate>m.duration+.05)return 'Фрагмент выходит за границы записи. Исправьте начало или длительность.';
@@ -73,10 +74,10 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
     const state=structuredClone(g.state);const active=presences.filter(p=>p.seen_at>now()-8000);const a=actorFor(session,g);
     for(const t of state.teams)for(const m of t.members)m.connected=active.some(p=>p.actor_id===m.id);
     const questions=g.scenario.rounds.flatMap(r=>r.questions).filter(q=>q.enabled);
-    const ready=questions.filter(q=>q.kind==='quote'&&!q.mediaId||media.some(m=>available(m)&&m.id===q.mediaId&&m.record.kind==='audio'&&m.record.valid&&m.record.duration!==null&&q.start+Math.max(...q.durations)*q.playbackRate<=m.record.duration+.05)).length;
+    const ready=questions.filter(q=>q.image&&!q.mediaId||q.kind==='quote'&&!q.mediaId||media.some(m=>available(m)&&m.id===q.mediaId&&m.record.kind==='audio'&&m.record.valid&&m.record.duration!==null&&q.start+Math.max(...q.durations)*q.playbackRate<=m.record.duration+.05)).length;
     const view=viewFor(state,g.scenario,a,{online:true,tvConnected:active.some(p=>p.role==='tv'&&!p.preview),tvAudioReady:state.audioReady,hostCount:new Set(active.filter(p=>p.role==='host'||p.role==='admin').map(p=>p.actor_id)).size,captainCount:state.teams.filter(t=>t.members.some(m=>m.id===t.captainId&&m.connected)).length,serverTime:now(),serverUrl:options.frontendURL,missingMedia:questions.length-ready,readyQuestions:ready,totalQuestions:questions.length,...(staff(a)||a.role==='tv'?{joinCode}:{})});
     const q=currentQuestion(state,g.scenario);const m=media.find(m=>m.id===q?.mediaId&&available(m));
-    if(view.question){view.question.mediaReady=q?.kind==='quote'&&!q.mediaId||!!m&&m.record.kind==='audio'&&m.record.valid&&m.record.duration!==null&&!!q&&q.start+Math.max(...q.durations)*q.playbackRate<=m.record.duration+.05;
+    if(view.question){view.question.mediaReady=!!q?.image&&!q.mediaId||q?.kind==='quote'&&!q.mediaId||!!m&&m.record.kind==='audio'&&m.record.valid&&m.record.duration!==null&&!!q&&q.start+Math.max(...q.durations)*q.playbackRate<=m.record.duration+.05;
       if(view.question.cue?.answerReveal&&m?.record.duration&&q)view.question.cue.duration=Math.max(.1,Math.min(view.question.cue.duration,(m.record.duration-q.start)/q.playbackRate));}
     return view;
   }
@@ -247,7 +248,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
         if(path==='/api/admin/history'&&method==='GET')return json(g.history);
         if(path==='/api/admin/audit'&&method==='GET')return json(await db.audit());
         if(path==='/api/admin/backups'&&method==='GET')return json(g.backups.map(({id,at})=>({id,at})));
-        if(path==='/api/admin/snapshot'&&method==='GET')return json({schemaVersion:1,state:g.state,scenario:g.scenario});
+        if(path==='/api/admin/snapshot'&&method==='GET')return json({schemaVersion:1,exportedAt:now(),state:g.state,scenario:g.scenario});
         if(path.startsWith('/api/admin/media/')&&method==='PATCH'){const id=decodeURIComponent(path.split('/').at(-1)!);const item=media.find(m=>m.id===id&&!m.deleted_at);if(!item)failure('NOT_FOUND','Файл не найден.',404);item.record={...item.record,...metadataSchema.parse(await readBody())};await db.putMedia(item);return json(item.record);}
         if(path.startsWith('/api/admin/media/')&&method==='DELETE'){const id=decodeURIComponent(path.split('/').at(-1)!);const item=media.find(m=>m.id===id&&!m.deleted_at);if(!item)return new Response(null,{status:204,headers});if(currentQuestion(g.state,g.scenario)?.mediaId===id&&!['intro','lobby','paused','technical-pause','results'].includes(g.state.phase))failure('MEDIA_IN_USE','Сначала поставьте шоу на паузу: файл используется в эфире.',409);item.deleted_at=now();await db.putMedia(item);return new Response(null,{status:204,headers});}
         if(/^\/api\/admin\/media\/[^/]+\/restore$/.test(path)&&method==='POST'){const id=decodeURIComponent(path.split('/').at(-2)!);const item=media.find(m=>m.id===id);if(!item)failure('NOT_FOUND','Файл не найден.',404);item.deleted_at=null;await db.putMedia(item);return json(item.record);}
@@ -265,8 +266,8 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
             if(body.expectedRevision!==undefined&&body.expectedRevision!==revision)failure('CONFLICT','Данные изменились на другом устройстве. Обновите экран.',409);
             if(path==='/api/admin/scenario'||path==='/api/admin/import'){if(!editable(g.state))failure('PAUSED','Перед изменением сценария поставьте игру на паузу.');const pack=scenarioSchema.parse(body.scenario??body)as Scenario;addBackup(g,now());g.scenario=pack;g.state.settings=structuredClone(pack.settings);g.state.roundIndex=Math.min(g.state.roundIndex,pack.rounds.length-1);g.state.questionIndex=Math.min(g.state.questionIndex,pack.rounds[g.state.roundIndex].questions.filter(q=>q.enabled).length-1);if(g.state.tieBreakerIndex!==null&&!pack.tieBreakers[g.state.tieBreakerIndex])g.state.tieBreakerIndex=null;g.state.audioReady=false;g.state.audioCueId=randomId();if(['paused','technical-pause'].includes(g.state.phase)){g.state.resumePhase='question-ready';g.state.capturedTeamId=null;g.state.deadline=null;}g.undo=[];g.state.revision++;output=pack;}
             else if(path==='/api/admin/backup'){output=addBackup(g,now());g.state.revision++;}
-            else if(path==='/api/admin/restore'){const b=g.backups.find(b=>b.id===body.id);if(!b)failure('NOT_FOUND','Копия не найдена.',404);restore(g,b.state,b.scenario,now());}
-            else if(path==='/api/admin/snapshot'){const parsed=validateSnapshot(body.snapshot??body);restore(g,parsed.state,parsed.scenario,now());}
+            else if(path==='/api/admin/restore'){const b=g.backups.find(b=>b.id===body.id);if(!b)failure('NOT_FOUND','Копия не найдена.',404);restore(g,b.state,b.scenario,now(),b.at);}
+            else if(path==='/api/admin/snapshot'){const parsed=validateSnapshot(body.snapshot??body);restore(g,parsed.state,parsed.scenario,now(),parsed.exportedAt);}
             else{revokeActor=String(body.memberId||'');if(!g.state.teams.some(t=>t.members.some(m=>m.id===revokeActor)))failure('NOT_FOUND','Участник не найден.',404);for(const t of g.state.teams){t.members=t.members.filter(m=>m.id!==revokeActor);if(t.captainId===revokeActor){t.captainId=null;t.ready=false;}}g.state.revision++;output={ok:true};}
             const r=await commit(g,revision,session,{eventId:randomId(),revokeActor,clearTV:path==='/api/admin/restore'||path==='/api/admin/snapshot',result:{ok:true,actor,command:{type:path.split('/').at(-1)},event:{at:now(),text:'Организатор обновил данные игры'}}});if(r.ok)return json(output??view());
           }

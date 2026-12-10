@@ -10,6 +10,7 @@ export interface Question {
   playbackRate: number; volume: number; enabled: boolean; reserve?: boolean;
   goldenEligible: boolean; difficulty: 'easy' | 'medium' | 'hard'; source?: string;
   pointsByHint?: number[]; revealAnimation?: 'ribbon' | 'burst' | 'flip';
+  image?: string;
 }
 export interface Round {
   id: string; title: string; subtitle: string; description: string;
@@ -21,6 +22,7 @@ export interface ShowSettings {
   autopilot: boolean; lowGraphics: boolean; motion: number; abilities: boolean; golden: boolean;
   musicVolume: number; effectsVolume: number; ambienceVolume: number; transitionsVolume: number;
   finaleVolume: number; durationMinutes: number; holidayActions: string[]; hotkeys: Record<string, string>;
+  answerMode?: 'automatic' | 'host';
 }
 export interface Scenario {
   schemaVersion: 1; title: string; date: string; rounds: Round[]; reserves: Question[];
@@ -40,6 +42,21 @@ export interface AuditEvent {
   roundId?: string; questionId?: string; reaction?: string;
 }
 export interface Achievement { id: string; title: string; description: string; teamId: string }
+export interface AnswerReceipt {
+  answerId?: string; text: string; receivedAt: number; elapsedMs: number; order: number;
+  correct: boolean; hintIndex: number;
+}
+export interface AnswerResult extends AnswerReceipt {
+  teamId: string; correct: boolean; points: number; rank?: number;
+}
+/** Private authoritative submission. Never spread this into an audience view. */
+export interface AnswerSubmission extends AnswerResult {
+  questionId: string; basePoints: number; doubled?: boolean; wrongAttempts?: number; awarded?: boolean;
+}
+export interface AnswerStatus {
+  questionId: string; hintIndex: number; open: boolean; eligibleTeamIds: string[]; submittedTeamIds: string[];
+  ownAnswer?: AnswerReceipt; ownAttemptHistory?: AnswerReceipt[]; results?: AnswerResult[];
+}
 export interface GameState {
   id: string; mode: Mode; revision: number; phase: Phase; resumePhase: Phase | null;
   roundIndex: number; questionIndex: number; hintIndex: number; teams: Team[];
@@ -51,6 +68,9 @@ export interface GameState {
   holidayAction: string | null; startedAt: number | null; settings: ShowSettings;
   winnerIds: string[]; lastCorrectTeamId: string | null; questionScores: Record<string, string>;
   questionStartScores?: Record<string, number>;
+  answerOpenedAt?: number | null; answerPausedAt?: number | null; answerHintIndex?: number;
+  answerEligibleTeamIds?: string[]; answerSubmissions?: AnswerSubmission[];
+  automaticScores?: Record<string, AnswerSubmission[]>;
 }
 export interface AudioCue {
   id: string; mediaId: string | null; start: number; duration: number;
@@ -61,6 +81,7 @@ export interface PublicQuestion {
   points: number; answer?: string; mediaReady: boolean; cue?: AudioCue;
   durations?: number[];
   revealAnimation?: 'ribbon' | 'burst' | 'flip';
+  image?: string;
 }
 export interface PublicRound {
   id: string; title: string; subtitle: string; description: string;
@@ -74,16 +95,18 @@ export interface ServerHealth {
   captainCount: number; serverTime: number; serverUrl?: string; joinCode?: string;
   missingMedia: number; readyQuestions: number; totalQuestions: number;
 }
-export interface GameView extends Omit<GameState, 'questionScores' | 'goldenQuestionId'> {
+export interface GameView extends Omit<GameState, 'questionScores' | 'goldenQuestionId' | 'answerOpenedAt' | 'answerPausedAt' | 'answerHintIndex' | 'answerEligibleTeamIds' | 'answerSubmissions' | 'automaticScores'> {
   round: PublicRound | null; question: PublicQuestion | null; progress: { current: number; total: number };
   golden: boolean; jokerHint?: string; health: ServerHealth;
   privateQuestion?: Question | null; nextQuestion?: Question | null; scenario?: Scenario;
+  answerStatus?: AnswerStatus;
 }
-export type CommandType = 'start' | 'next' | 'skipIntro' | 'ready' | 'play' | 'audioClaim' | 'audioReady' | 'audioEnded' | 'buzz' | 'answer' | 'hint' | 'reveal' | 'pause' | 'resume' | 'skip' | 'replay' | 'undo' | 'adjustScore' | 'ability' | 'setTeam' | 'assignCaptain' | 'special' | 'scene' | 'autopilot' | 'reset' | 'finale' | 'reaction' | 'setSettings' | 'tick';
+export type CommandType = 'start' | 'next' | 'skipIntro' | 'ready' | 'play' | 'audioClaim' | 'audioReady' | 'audioEnded' | 'buzz' | 'answer' | 'submitAnswer' | 'hint' | 'reveal' | 'pause' | 'resume' | 'skip' | 'replay' | 'undo' | 'adjustScore' | 'ability' | 'setTeam' | 'assignCaptain' | 'special' | 'scene' | 'autopilot' | 'reset' | 'finale' | 'reaction' | 'setSettings' | 'tick';
 export interface GameCommand {
   type: CommandType; cueId?: string; teamId?: string; correct?: boolean; delta?: number; ability?: Ability;
   name?: string; color?: string; emblem?: string; avatarId?: string; memberId?: string;
   ready?: boolean; phase?: Phase; enabled?: boolean; reaction?: string; settings?: Partial<ShowSettings>;
+  questionId?: string; answerId?: string; text?: string; hintIndex?: number;
 }
 export interface CommandEnvelope { id: string; expectedRevision?: number; command: GameCommand }
 export interface CommandResult { ok: boolean; error?: string; code?: string; view?: GameView; duplicate?: boolean }

@@ -8,8 +8,9 @@ const captain = (teamId: string): Actor => ({ id: 'tour-' + teamId, role: 'capta
 const winners = ['polar', 'midnight', 'citrus', 'midnight', 'polar'];
 
 /** A separate, short programme. Real recordings and question settings are retained. */
-export function createTourScenario(source: Scenario): Scenario {
+export function createTourScenario(source: Scenario, roundId?: string): Scenario {
   const scenario = structuredClone(source);
+  if (roundId) scenario.rounds = scenario.rounds.filter(round => round.id === roundId);
   scenario.rounds = scenario.rounds.map(round => ({
     ...round, introSeconds: 2,
     questions: round.questions.filter(question => question.enabled).slice(0, 1),
@@ -37,9 +38,9 @@ export class TourController {
   private error: string | null = null;
   private readonly now: () => number;
 
-  constructor(sourceScenario: Scenario, private source: ShowClient, options: { now?: () => number; autoClock?: boolean } = {}) {
+  constructor(sourceScenario: Scenario, private source: ShowClient, options: { now?: () => number; autoClock?: boolean; roundId?: string } = {}) {
     this.now = options.now || Date.now;
-    this.scenario = createTourScenario(sourceScenario);
+    this.scenario = createTourScenario(sourceScenario, options.roundId);
     this.state = this.fresh(); this.phaseSince = this.now(); this.markPhase(this.phaseSince);
     if (options.autoClock !== false) this.timer = setInterval(() => this.tick(), 120);
   }
@@ -147,6 +148,20 @@ export class TourController {
     if (!tick.ok) { this.error = tick.error || 'Просмотр остановился.'; this.pause(); return; }
     const state = this.state; const question = currentQuestion(state, this.scenario);
     if (!question) return;
+    if (state.settings.answerMode === 'automatic') {
+      if (state.phase !== 'buzz-open' || state.resolved || state.audioEndedAt == null) return;
+      const start = Math.max(state.audioEndedAt, this.phaseSince);
+      const first = winners[state.roundIndex % winners.length];
+      const order = [first, ...state.teams.map(team => team.id).filter(id => id !== first)];
+      for (let index = 0; index < order.length; index++) {
+        const teamId = order[index]; const status = this.project(captain(teamId)).answerStatus;
+        if (!status?.open || status.ownAnswer?.correct || status.ownAnswer?.hintIndex === status.hintIndex || now < start + 1400 + index * 1100) continue;
+        const wrong = state.roundIndex === 1 && status.hintIndex === 0;
+        this.dispatch({ type: 'submitAnswer', questionId: question.id, hintIndex: status.hintIndex, text: wrong ? 'Совсем другая история' : question.answer }, captain(teamId), now);
+        break;
+      }
+      return;
+    }
     if (state.phase === 'buzz-open' && !state.resolved) {
       const ended = state.audioEndedAt;
       if (ended == null || now < Math.max(ended, this.phaseSince) + 1000) return;

@@ -47,7 +47,7 @@ export class SocketShowClient implements ShowClient {
     if (guarded && (this.pending.has(key) || now - (this.lastCommand.get(key) || -1000) < 220)) return { ok: false, code: 'BUSY', error: 'Команда уже отправлена.' };
     if (guarded) { this.pending.add(key); this.lastCommand.set(key, now); }
     const envelope: CommandEnvelope = { id: randomId(), command };
-    if (!['buzz', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready'].includes(command.type)) envelope.expectedRevision = this.view?.revision;
+    if (!['buzz', 'submitAnswer', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready'].includes(command.type)) envelope.expectedRevision = this.view?.revision;
     try {
       const result = await this.socket.timeout(6000).emitWithAck('command', envelope) as CommandResult;
       if (result.view && (!this.view || result.view.id !== this.view.id || result.view.revision >= this.view.revision)) { this.view = result.view; this.notify(); }

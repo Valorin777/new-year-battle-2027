@@ -95,9 +95,9 @@ export class Store {
     return { id, at };
   }
   backups(gameId: string) { return this.db.prepare('SELECT id,at FROM backups WHERE gameId=? ORDER BY at DESC LIMIT 100').all(gameId); }
-  restore(gameId: string, id: string): { state: GameState; scenario: Scenario } | null {
-    const row = this.db.prepare('SELECT state,scenario FROM backups WHERE gameId=? AND id=?').get(gameId, id) as { state: string; scenario: string } | undefined;
-    return row ? { state: JSON.parse(row.state), scenario: JSON.parse(row.scenario) } : null;
+  restore(gameId: string, id: string): { state: GameState; scenario: Scenario; at: number } | null {
+    const row = this.db.prepare('SELECT state,scenario,at FROM backups WHERE gameId=? AND id=?').get(gameId, id) as { state: string; scenario: string; at: number } | undefined;
+    return row ? { state: JSON.parse(row.state), scenario: JSON.parse(row.scenario), at: row.at } : null;
   }
   archive(state: GameState, scenario: Scenario) {
     const record = { id: state.id + ':' + state.startedAt, gameId: state.id, startedAt: state.startedAt, title: scenario.title, winnerIds: state.winnerIds, scores: state.teams.map(t => ({ id: t.id, name: t.name, score: t.score })), achievements: state.achievements };

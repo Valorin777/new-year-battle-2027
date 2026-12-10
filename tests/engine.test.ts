@@ -34,8 +34,14 @@ function privateFixture(): Scenario {
 const code = (fn: () => unknown) => { try { fn(); } catch (error) { return error instanceof GameError ? error.code : 'OTHER'; } return null; };
 
 describe('content contract and validation', () => {
-  it('ships five rounds, 36 questions, eight reserves and three tie breakers', () => {
-    expect(defaultScenario.rounds.map(r => r.questions.length)).toEqual([6, 8, 6, 8, 8]);
+  it('validates the musical programme, the private figurine round and all reserves', () => {
+    expect(defaultScenario.rounds.filter(r => r.id !== 'figures').map(r => r.questions.length)).toEqual([6, 8, 6, 8, 8]);
+    if (defaultScenario.settings.answerMode === 'automatic') {
+      const figures = defaultScenario.rounds.find(r => r.id === 'figures');
+      expect(figures?.questions).toHaveLength(8);
+      expect(figures?.questions.every(q => q.image?.startsWith('assets/figures/') && q.mediaId === null)).toBe(true);
+      expect(defaultScenario.rounds.flatMap(r => r.questions)).toHaveLength(44);
+    }
     expect(defaultScenario.reserves).toHaveLength(8); expect(defaultScenario.tieBreakers).toHaveLength(3);
     expect(validateScenario(defaultScenario)).toEqual(defaultScenario);
   });

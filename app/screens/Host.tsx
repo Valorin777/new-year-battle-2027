@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+const ScenarioBrowser = lazy(() => import("../components/ScenarioBrowser"));
 import type {
   Actor,
   AuthSession,
@@ -1147,6 +1148,8 @@ function SimpleHost({
   onAdvanced: () => void;
   onOpenTV: () => void;
 }) {
+  const [showQuestions, setShowQuestions] = useState(false);
+  const automatic = view.settings.answerMode === "automatic";
   const team = view.teams.find((item) => item.id === view.capturedTeamId);
   const question = view.question ? view.privateQuestion : null;
   const paused = view.phase === "paused" || view.phase === "technical-pause";
@@ -1164,7 +1167,7 @@ function SimpleHost({
     "round-intro": "Посмотрите правила раунда вместе с командами.",
     "question-ready": "Готовим следующий фрагмент. Нажимать ничего не нужно.",
     playing: "Запускаем фрагмент. Кнопки откроются вместе со звуком.",
-    "buzz-open": "Кто узнал — нажимает кнопку и отвечает вслух.",
+    "buzz-open": automatic ? "Команды выбирают ответ на телефонах. Проверка и баллы — автоматически." : "Кто узнал — нажимает кнопку и отвечает вслух.",
     answering: `Слушаем ответ команды «${team?.name || "…"}». Верно или нет?`,
     correct: "Есть! Баллы уже начислены. Сейчас покажем ответ.",
     wrong: "Не угадали. Остальные команды ещё могут ответить.",
@@ -1210,11 +1213,13 @@ function SimpleHost({
           <span className="simple-eyebrow">Ёлки, это баттл!</span>
           <h1 id="simple-host-title">Ведём праздник</h1>
           <a className="simple-link-button" href="#/tour">Посмотреть автопрогон</a>
+          <button className="simple-link-button" onClick={() => setShowQuestions(value => !value)}>{showQuestions ? "Скрыть задания" : "Все задания и звук"}</button>
         </div>
         <button className="simple-link-button" onClick={onAdvanced}>
           Дополнительно
         </button>
       </header>
+      {showQuestions && <Suspense fallback={<p>Загружаем задания…</p>}><ScenarioBrowser client={client} onClose={() => setShowQuestions(false)}/></Suspense>}
       <div className="simple-host-layout">
         <section
           className="simple-live-screen"
@@ -1283,8 +1288,10 @@ function SimpleHost({
                 </span>
               )}
           </div>
+          {automatic && <p className="simple-auto-mode">Ответы проверяются автоматически. На телефонах — поиск песни или фильма. После ошибки откроется более длинная подсказка.</p>}
+          {automatic && view.answerStatus?.open && <div className="simple-answer-receipts" aria-label="Полученные ответы">{view.teams.map(item => <span key={item.id}><b>{item.name}</b>{view.answerStatus?.submittedTeamIds.includes(item.id) ? "Ответ получен ✓" : "Ищет ответ…"}</span>)}</div>}
           {question && (
-            <div className="simple-private-answer">
+            <details className="simple-private-answer"><summary>Показать ответ для ведущего</summary>
               <span>Ответ для ведущего</span>
               <strong>{question.answer}</strong>
               {question.alternatives.length > 0 && (
@@ -1293,7 +1300,7 @@ function SimpleHost({
                   <p>{question.alternatives.join(" · ")}</p>
                 </details>
               )}
-            </div>
+            </details>
           )}
           {view.phase === "round-intro" && (
             <ol className="simple-round-rules">
@@ -1308,7 +1315,7 @@ function SimpleHost({
             </p>
           )}
           <div className="simple-control-dock">
-            {view.phase === "answering" && (
+            {!automatic && view.phase === "answering" && (
               <div className="simple-decisions">
                 <button
                   className="simple-correct"
@@ -1347,7 +1354,7 @@ function SimpleHost({
             )}
             {before && (
               <span className="simple-control-note">
-                Вы только принимаете ответы. Переходы и баллы — автоматически.
+                {automatic ? "Нажмите «Начать шоу» один раз. Ответы, переходы и баллы — автоматически." : "Вы только принимаете ответы. Переходы и баллы — автоматически."}
               </span>
             )}
           </div>

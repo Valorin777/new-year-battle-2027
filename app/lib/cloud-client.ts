@@ -113,7 +113,7 @@ export class CloudShowClient implements ShowClient {
     if (['buzz', 'answer'].includes(action.type) && !action.cueId && this.view?.audioCueId) action.cueId = this.view.audioCueId;
     if (action.type === 'answer' && !action.teamId && this.view?.capturedTeamId) action.teamId = this.view.capturedTeamId;
     const envelope: CommandEnvelope = { id: randomId(), command: action };
-    if (!['buzz', 'ready', 'reaction', 'audioClaim', 'audioReady', 'audioEnded'].includes(action.type)) envelope.expectedRevision = this.view?.revision;
+    if (!['buzz', 'submitAnswer', 'ready', 'reaction', 'audioClaim', 'audioReady', 'audioEnded'].includes(action.type)) envelope.expectedRevision = this.view?.revision;
     try {
       let result: CommandResult | undefined;
       // The exact event id is retained across a transport retry: scores cannot be doubled.

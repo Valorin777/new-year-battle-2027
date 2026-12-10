@@ -50,6 +50,29 @@ async function acknowledgeAudio(f: ReturnType<typeof fixture>) {
 }
 
 describe('isolated automatic show tour', () => {
+  it('demonstrates typed answers, a longer clue after mistakes and a silent figurine round without live writes', async () => {
+    const f = fixture(scenario => {
+      scenario.settings.answerMode = 'automatic';
+      scenario.rounds.push({ id: 'figures', title: 'Кино в миниатюре', subtitle: 'Фигурки', description: 'Узнайте историю', instructions: ['Выберите фильм'], hostNotes: '', multiplier: 1, questions: [{ ...scenario.rounds[0].questions[0], id: 'tour-figure', kind: 'film', answer: 'Гарри Поттер', alternatives: ['Harry Potter'], image: 'assets/figures/fixture.png', mediaId: null, durations: [20] }] });
+    });
+    const rounds = new Set<string>(); let retried = false; let received = false;
+    try {
+      f.controller.start();
+      for (let i = 0; i < 4000; i++) {
+        await acknowledgeAudio(f); const view = f.controller.getView();
+        if (view.round) rounds.add(view.round.id);
+        const status = f.controller.getCaptainClient('citrus').getView()?.answerStatus;
+        received ||= !!status?.ownAnswer;
+        retried ||= !!status?.ownAttemptHistory?.some(answer => !answer.correct) && !!status?.ownAnswer?.correct;
+        if (view.phase === 'results') break;
+        f.advance(200);
+      }
+      expect(f.controller.getView().phase).toBe('results'); expect(rounds.size).toBe(6);
+      expect(received).toBe(true); expect(retried).toBe(true);
+      expect(f.controller.getView().teams.every(team => team.score > 0)).toBe(true);
+      expect(f.sourceCommand).not.toHaveBeenCalled(); expect(f.sourceRequest).not.toHaveBeenCalled();
+    } finally { f.controller.disconnect(); }
+  });
   it('selects one enabled question from each round without replacing media or changing the source pack', () => {
     const f = fixture();
     try {

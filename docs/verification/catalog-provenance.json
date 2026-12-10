@@ -1,0 +1,2006 @@
+{
+  "generatedAt": "2026-12-10T13:25:20.385Z",
+  "source": "MusicBrainz core data",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://musicbrainz.org/doc/About/Data_License",
+  "api": "https://musicbrainz.org/ws/2/recording/",
+  "rateLimit": "Sequential; >=1150ms between request starts; transient failures use backoff",
+  "fields": [
+    "recording.title",
+    "recording.artist-credit.name"
+  ],
+  "entries": 7286,
+  "bytes": 505108,
+  "sha256": "c1a003bba48c9f2673fe0e8d1775cc757153a04ece46cf642679f470bd0e2a0a",
+  "requests": [
+    {
+      "artist": "ABBA",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22ABBA%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "2d8b56dbbcdd0c264c20f2d9be8bb79a6beefdf912cf54749fad3fc6571fe822"
+    },
+    {
+      "artist": "Queen",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Queen%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "bb95f4073437761ac8bb4c83a8979d8bdad9f890c6d904563a97c29a0c9ef0f0"
+    },
+    {
+      "artist": "The Beatles",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Beatles%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 81,
+      "sha256": "d8541f30d650ea378e9b110fefcb849d4887ab77754088bfa97eba7d3dc0ab06"
+    },
+    {
+      "artist": "The Rolling Stones",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Rolling+Stones%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 77,
+      "sha256": "51f81d4b8434bfa517a9cf9170e9888a72ec45163bcd3fb222e5d74f99723b49"
+    },
+    {
+      "artist": "Michael Jackson",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Michael+Jackson%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 67,
+      "sha256": "06fa0b48629591040bb3437d29f6b45b44ce1a4f8666f72296ee00f933a4bb66"
+    },
+    {
+      "artist": "Madonna",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Madonna%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "0875589de7e565bcdbcc2451665ed7c4a64d98b6c422581bb979f049cf626a01"
+    },
+    {
+      "artist": "Elton John",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Elton+John%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 60,
+      "sha256": "876e266cb557a2b9208c7a9ec703fca54e6c4b72a2f9f1fb0150ee60a53d01e9"
+    },
+    {
+      "artist": "David Bowie",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22David+Bowie%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 53,
+      "sha256": "cd6ee1d7a1ba175c6ab7d3d34e97899d0a221b4f16ae8a94e7776eddfa3a1a0f"
+    },
+    {
+      "artist": "Whitney Houston",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Whitney+Houston%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "5c4baaeb8a32e5eee8f3c31de18b5bfef8db86bf04eb8fced5803589091baef9"
+    },
+    {
+      "artist": "Mariah Carey",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Mariah+Carey%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 66,
+      "sha256": "c4ccf15a80fc79ccf9d94ec2e29ec105451698719f586d1f39ca102981b78c25"
+    },
+    {
+      "artist": "Céline Dion",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22C%C3%A9line+Dion%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 70,
+      "sha256": "1a01f236a1dbe2226d55ea6e9d858807a389898a41f80028fb92af267ded1a5c"
+    },
+    {
+      "artist": "George Michael",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22George+Michael%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 52,
+      "sha256": "5bf540c285904807632040913e19007e374c69128ee19ecddddea45c7d6c7882"
+    },
+    {
+      "artist": "Prince",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Prince%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "88168126b97939537425eeffbb0f463c37a823493e95751031ad1d32802ddb75"
+    },
+    {
+      "artist": "Stevie Wonder",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Stevie+Wonder%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 66,
+      "sha256": "af66a9bbc86535a4af729a352b089717c49ec1032711b5dea4138134202c1828"
+    },
+    {
+      "artist": "Bob Dylan",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Bob+Dylan%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 80,
+      "sha256": "09946387c6beee52e2027fe9da1a375645eb9da8b4f12ee51f6ee5a40d8b75ff"
+    },
+    {
+      "artist": "Elvis Presley",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Elvis+Presley%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 70,
+      "sha256": "88d50077c79c2fc61318184159baf41bf2fe4a63d6bc0de5118c8d0a62de8d46"
+    },
+    {
+      "artist": "Frank Sinatra",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Frank+Sinatra%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 90,
+      "sha256": "329ce9dc21b4774bd4cf6c430013c758479108bd58b97aaa4d00dfecd1ac99b0"
+    },
+    {
+      "artist": "Nat King Cole",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Nat+King+Cole%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 88,
+      "sha256": "170677a670062d1a973287ee0e39a0340fde72beeaddc080fb3cf6959adf8c9f"
+    },
+    {
+      "artist": "Louis Armstrong",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Louis+Armstrong%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "ce6a2c912900f24a6d109b6f1c1747dd50374c1eb4f2bcf5e8566772d8dca80d"
+    },
+    {
+      "artist": "Nina Simone",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Nina+Simone%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 41,
+      "sha256": "7fe0fa79339403be0fb16f0dfaf382ee3c35b8e1ace72f66bc1503f0d8b0bdbf"
+    },
+    {
+      "artist": "Aretha Franklin",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Aretha+Franklin%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 59,
+      "sha256": "e106e9195b2406df9e01a47925146c477f8fa1140dd4d886a939c21c3394ecfa"
+    },
+    {
+      "artist": "Ray Charles",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ray+Charles%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 79,
+      "sha256": "4f119762cc11dfc3bfeee926a93ac2e3ec1b91e82c641e7b284eb140751934cc"
+    },
+    {
+      "artist": "Boney M.",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Boney+M.%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 60,
+      "sha256": "e327da4dedd26fef02c47724aac4cc09a28c9be9dc602d2b29542c9f4e1e1d18"
+    },
+    {
+      "artist": "Modern Talking",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Modern+Talking%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "22ed2e8f825e4631c6ad05cb5d59769353fa26828f9bbb4a32f3ae2f73657454"
+    },
+    {
+      "artist": "Alphaville",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Alphaville%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "477c127c9f5616f524341e06f966273b72de5b74d35405ab110a0adc802e18da"
+    },
+    {
+      "artist": "Roxette",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Roxette%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 47,
+      "sha256": "3589f70afb9ef7c6cac38b9530716422820d56f490237d1dbbc1e33a5dbddcae"
+    },
+    {
+      "artist": "a-ha",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22a-ha%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 44,
+      "sha256": "70e1e923b5b2a6999ccfd6942336a8c3252e68dccdf1b9b3a3e5351da298b324"
+    },
+    {
+      "artist": "Bon Jovi",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Bon+Jovi%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 52,
+      "sha256": "5dd1932b3e9bd2b29608bfc1cd6034b8ac8f34b2f831b8ffd16ad85599189090"
+    },
+    {
+      "artist": "AC/DC",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22AC%2FDC%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 32,
+      "sha256": "8583555d5580c7a341e4a3537bd97b95d63c5939e3c6ea18ccb702766d939fb3"
+    },
+    {
+      "artist": "Metallica",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Metallica%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 21,
+      "sha256": "c4201ffc32b900b834877a71be01e898224435428fdcee830a89bfffc40b9d1c"
+    },
+    {
+      "artist": "Iron Maiden",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Iron+Maiden%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 10,
+      "sha256": "aa0ac12fa68215d900127b6064e05b09b2677bd9fdd1a0dc467d9d5fe5507183"
+    },
+    {
+      "artist": "Guns N’ Roses",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Guns+N%E2%80%99+Roses%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 55,
+      "sha256": "4a5dab72d803ee047c5d04a8699627d4573395ae2a1d734824d2928911b5a36b"
+    },
+    {
+      "artist": "Nirvana",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Nirvana%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "593b2d64518b05a5088613277dc4460adbc87508fc932d39b322c8bf5cf9e52f"
+    },
+    {
+      "artist": "Red Hot Chili Peppers",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Red+Hot+Chili+Peppers%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 10,
+      "sha256": "a5c21b6a2e97789672664dd3ed4f6d6f50fc99734aa03da4eb00fd480bb49886"
+    },
+    {
+      "artist": "Radiohead",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Radiohead%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 34,
+      "sha256": "013c289c6ccb14fc12e8e4576c161de43caab1f96b98ffdeffd5625405477c6f"
+    },
+    {
+      "artist": "Oasis",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Oasis%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "2f0813c6e2c6381b5c3fba6fc417f598de6b4ba22014b62bf708eb40700a97b4"
+    },
+    {
+      "artist": "Blur",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Blur%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 35,
+      "sha256": "5bf3379b7fdcf1958ad35cfe06815c66e210c7285d7784b282d070d0fb5ce7a7"
+    },
+    {
+      "artist": "Coldplay",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Coldplay%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 24,
+      "sha256": "44505b28b4fd97c2a3cbe0abbda36448527658eeebb2567e78aebc8c2e9eb6ec"
+    },
+    {
+      "artist": "Muse",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Muse%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 41,
+      "sha256": "8419f4b553dcb8b973c1b8dbde1c23699da475650a5fd57b9df8fe9f897f3672"
+    },
+    {
+      "artist": "Green Day",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Green+Day%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 44,
+      "sha256": "f8076644841fe9a2c28063b2be7878ba304dbe405a9406e7de1fdc39f021d44c"
+    },
+    {
+      "artist": "Linkin Park",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Linkin+Park%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 31,
+      "sha256": "4a7451b6178485d72c1cbc964cff2e0575730fb75b7163113e8f91cdb68f8421"
+    },
+    {
+      "artist": "System of a Down",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22System+of+a+Down%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 29,
+      "sha256": "625efa28b5d853843080e388c55f5fc60e7358705f93f3b94ae5d656e35e128c"
+    },
+    {
+      "artist": "Slipknot",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Slipknot%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 28,
+      "sha256": "df36be3e975cddef08d079d28bf2698c3920b417957fedd31a12a1c99d8e02c9"
+    },
+    {
+      "artist": "Rammstein",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Rammstein%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 34,
+      "sha256": "8ea2cc66e7904595709df110056a6a761615a06e8217f42a565c008dbc733d4c"
+    },
+    {
+      "artist": "Depeche Mode",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Depeche+Mode%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 32,
+      "sha256": "6819312507cacd596b66cab65819a1900835b9ae44607bc80b0e9501c6ba2cc2"
+    },
+    {
+      "artist": "The Cure",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Cure%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 30,
+      "sha256": "f73832ab3a10bc7bd1eedba91063456b3eae99e4f4138b28e1eea65d5079a864"
+    },
+    {
+      "artist": "Duran Duran",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Duran+Duran%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 0,
+      "sha256": "e3ce07e9d657881d621bb6cc1c9c4a02cb29f0fda88d60b5990e6e03e35eb831"
+    },
+    {
+      "artist": "Tears for Fears",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Tears+for+Fears%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 38,
+      "sha256": "b568b3c4d4e3f1a6b6a9a9c15d4e941eadbae9d20509e4eae668cd7b234fb1d5"
+    },
+    {
+      "artist": "Pet Shop Boys",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Pet+Shop+Boys%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "13644f74f5cbd001c2faa25f30cd586a7596a4f938efae65d55dfcc8c477ec49"
+    },
+    {
+      "artist": "Eurythmics",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Eurythmics%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 47,
+      "sha256": "b448bbd60ff0eda180deda5dac82acb307586e683bdf3509f6966b02888e65e0"
+    },
+    {
+      "artist": "U2",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22U2%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 40,
+      "sha256": "8517270d2ff2257a5ea5387eac2a874b2fc5bf89535b3d766d4b67c46e03272a"
+    },
+    {
+      "artist": "INXS",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22INXS%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "6ca223e37c02d75407296249bd89c817a65ddb184d858b1ea747db26b4039924"
+    },
+    {
+      "artist": "The Police",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Police%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 3,
+      "sha256": "8a98d0478bd9782ae6da44564a4562d99d4d11db27cc1fc1b2d9c861255ac1a4"
+    },
+    {
+      "artist": "Sting",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Sting%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 53,
+      "sha256": "a793579efb81aa58fdf3fe43a82857fadaf2683f4c6b010b670dd9e9ccf6d9b3"
+    },
+    {
+      "artist": "Robbie Williams",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Robbie+Williams%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 51,
+      "sha256": "6c5731fd3635307fcf4fc849d2dda8c6a7a947d9f3c4d9f3eecf0d0db9d5d03c"
+    },
+    {
+      "artist": "Spice Girls",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Spice+Girls%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "1d78df8ea27ff756ee54bafe532a7f05a899d437bdea65e3a7ecb47eaa783b61"
+    },
+    {
+      "artist": "Backstreet Boys",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Backstreet+Boys%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 53,
+      "sha256": "363d701de677422ea695a1192f601deefe0a5a41ad1901318a2a03834b034995"
+    },
+    {
+      "artist": "NSYNC",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22NSYNC%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 59,
+      "sha256": "df0688f07433dbc4241c7436049bce0e70886941c943e79881314749018bd3bc"
+    },
+    {
+      "artist": "Britney Spears",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Britney+Spears%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "2813eda2b6318aba6869aee82a2b66d21c33ce9c6f7214a5391a5aa1ddc50709"
+    },
+    {
+      "artist": "Christina Aguilera",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Christina+Aguilera%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "b2c2b7475b7a68c182b66e8f0ad6c3b0e80bfa4ad3930f286c22f20feb2c0023"
+    },
+    {
+      "artist": "Jennifer Lopez",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Jennifer+Lopez%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 52,
+      "sha256": "481ea38e87236ee3a9a56910d28bcf434443d8d006d7271808b3b6bbc0b733c4"
+    },
+    {
+      "artist": "Shakira",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Shakira%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 45,
+      "sha256": "fad00d892af74b6bf4f6e46996ada6735be4e7474db7ce4fdaa1a9b11be20f5f"
+    },
+    {
+      "artist": "Ricky Martin",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ricky+Martin%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 55,
+      "sha256": "de981f22ea4c6dc415d5e57c9044fc9d54215f4ef65b34a2f5441d7653113ad6"
+    },
+    {
+      "artist": "Enrique Iglesias",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Enrique+Iglesias%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 72,
+      "sha256": "1be3172aba80a46688d992fdb2d180538d6fb5392c0e5d9857ec38ad4932afdd"
+    },
+    {
+      "artist": "Rihanna",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Rihanna%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "7abe18694c86018bb9bf68d871904dc6a8d11b69c2110ffb9a328753256031c4"
+    },
+    {
+      "artist": "Lady Gaga",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Lady+Gaga%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 44,
+      "sha256": "7c7c5c31f3279fff0fa72fbfa7a193cb637cb6c9d850f3adf6ecd9d867572259"
+    },
+    {
+      "artist": "Katy Perry",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Katy+Perry%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "5053c2947bcacaaec78116ef93c660743ac35f4bc9c3cb33442dc8d6b1835c92"
+    },
+    {
+      "artist": "Taylor Swift",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Taylor+Swift%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 43,
+      "sha256": "5c34134a03041da3322522c77f8e309a975192d759d6ed6a9c5bd159efa368a6"
+    },
+    {
+      "artist": "Beyoncé",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Beyonc%C3%A9%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "f45451318a042aa814f706e9491a77af90b60cabc8a5e9301256ce42a45b93d2"
+    },
+    {
+      "artist": "Bruno Mars",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Bruno+Mars%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 45,
+      "sha256": "02d6aee5906974af78e5ad5a3f6012dca7285026c1ff7918764494a076ae15fe"
+    },
+    {
+      "artist": "Justin Timberlake",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Justin+Timberlake%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "28fad9ae4ef7c564ccd4bedda3366f2c293d22099ba84defcf7dc02dc13a4942"
+    },
+    {
+      "artist": "Justin Bieber",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Justin+Bieber%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 62,
+      "sha256": "67182731e0a2f329449099a958d8bb742ddf33734ef176afc2f3ae503f10387f"
+    },
+    {
+      "artist": "Ariana Grande",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ariana+Grande%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "c2328d7b9dd0605c78e1ece867cd55a55434b16dd6fe3803219b8824ee907931"
+    },
+    {
+      "artist": "Adele",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Adele%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 42,
+      "sha256": "f32f954214017e8e46c29fa408fd5518da1af9a79157ff05625ffaed338915e0"
+    },
+    {
+      "artist": "Sia",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Sia%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 63,
+      "sha256": "94285784e24be6a561e91478b905cd746acab882c2f4604dcc372e07f13b9c6e"
+    },
+    {
+      "artist": "P!nk",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22P%21nk%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 43,
+      "sha256": "35b124bf3357a70b57fb033edfdd51206385562b00d712dbc4071ed4f6039765"
+    },
+    {
+      "artist": "Miley Cyrus",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Miley+Cyrus%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "154c3989a9e8a7abc9d20cdd5c99550fb72afae0424584301475673fa45d664e"
+    },
+    {
+      "artist": "Dua Lipa",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Dua+Lipa%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "75a9e2e67560d0c85cfdf414762ee1a127ad24b40b2f3551dc10ce88cd9d85ed"
+    },
+    {
+      "artist": "Harry Styles",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Harry+Styles%22&fmt=json&limit=100",
+      "status": 503,
+      "ok": false,
+      "received": 0,
+      "accepted": 0,
+      "sha256": null
+    },
+    {
+      "artist": "Sam Smith",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Sam+Smith%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 39,
+      "sha256": "8f8567602f19c4a753e3fd035286ec5083139737a403e823ed22c43ab4b94a17"
+    },
+    {
+      "artist": "Ed Sheeran",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ed+Sheeran%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "4d6805bb359c79a760d6005fecda16e8b672d53211d24dc0d3620d7595ea75c5"
+    },
+    {
+      "artist": "Shawn Mendes",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Shawn+Mendes%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "cd316124b852dede3078b29485607b2522edfd62677fa34497788ab3aeccefbc"
+    },
+    {
+      "artist": "Billie Eilish",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Billie+Eilish%22&fmt=json&limit=100",
+      "status": 503,
+      "ok": false,
+      "received": 0,
+      "accepted": 0,
+      "sha256": null
+    },
+    {
+      "artist": "Lana Del Rey",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Lana+Del+Rey%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "341ea6173190d31fd627c76fdf0b033f6cc7482f1914eaa6526e0fb09179b229"
+    },
+    {
+      "artist": "The Weeknd",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Weeknd%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "ef003e6f29841780d4a140f1af65a3cb72cb427567202af445377593824551bc"
+    },
+    {
+      "artist": "Drake",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Drake%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 84,
+      "sha256": "732f5fb140860139c350ea00588c8c2bce2a99db96c3b9dd853bfb3c58feca9a"
+    },
+    {
+      "artist": "Kanye West",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Kanye+West%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "ab0447670ac72293b5cbf2a1ab4f1c9076f029b19a06b9a4b5452595e2e312bc"
+    },
+    {
+      "artist": "Eminem",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Eminem%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 81,
+      "sha256": "6ca0fcca7c5cc36bdcae0fbee5fe3969cff928b6046570a86d0e8419866c8676"
+    },
+    {
+      "artist": "Jay-Z",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Jay-Z%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "979c79cd21fcc53e66ee17807ccc4ee6db94298ced1ac9a87133c7047bd4dabd"
+    },
+    {
+      "artist": "50 Cent",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%2250+Cent%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 80,
+      "sha256": "cd6800004e949578579a99be6699beec2caeb3f50380e624133120cbe4ff02f7"
+    },
+    {
+      "artist": "Snoop Dogg",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Snoop+Dogg%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 74,
+      "sha256": "0313a1a529c1cd919de64ab6e85ae2014187ae013128da8e07f41cf37df31fbb"
+    },
+    {
+      "artist": "Dr. Dre",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Dr.+Dre%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "062ae1dc95809d5defc73264fbf9b1287b2229e3b989cf98ca392c68063ca3da"
+    },
+    {
+      "artist": "Ice Cube",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ice+Cube%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 64,
+      "sha256": "92b7842573ccc2ce9e4316fe13025720fb9e53ce2f75c01e7887857d7307abea"
+    },
+    {
+      "artist": "Kendrick Lamar",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Kendrick+Lamar%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 68,
+      "sha256": "152ef67caa3254881de1ba78ab2d53cb24ab3481087053e071c1a5e9f48dd390"
+    },
+    {
+      "artist": "OutKast",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22OutKast%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "01e4f347fb3a9d3e05b92724766479696f6b7b9469518978eebf454d6c197401"
+    },
+    {
+      "artist": "The Black Eyed Peas",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Black+Eyed+Peas%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 35,
+      "sha256": "cd5caaf206d7f285df04742af333b4aa501d20749721e47483df5aa561f35d44"
+    },
+    {
+      "artist": "Daft Punk",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Daft+Punk%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 54,
+      "sha256": "f7380b48c01e61698ea9f0e48bdd7b6694d956ac6f58ffae2b7f8b87ffe54b6a"
+    },
+    {
+      "artist": "Moby",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Moby%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 52,
+      "sha256": "cc791bd0e1d5ee31c1682b8272d45552cd4067d696475090dc3aae405af864c5"
+    },
+    {
+      "artist": "Fatboy Slim",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Fatboy+Slim%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "0f74ffde7ba79be6687619ff3c325f01d2965ac54b66b1fe2b478d8722d183a0"
+    },
+    {
+      "artist": "The Prodigy",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Prodigy%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 43,
+      "sha256": "6a85233f4cf2cbbec3838260df25b0f925fd8cdfdba40a4b7a71bed7322e959a"
+    },
+    {
+      "artist": "The Chemical Brothers",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22The+Chemical+Brothers%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 59,
+      "sha256": "515c26dca8b8f05a0da57ff7f7855eb6db590c935a8e118446dcf5f3056c4aa5"
+    },
+    {
+      "artist": "Massive Attack",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Massive+Attack%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 35,
+      "sha256": "87b39ac8ac1ba093e54ab05de8d23c2915a997e219edb8bac1c7082105b41b62"
+    },
+    {
+      "artist": "Gorillaz",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Gorillaz%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 52,
+      "sha256": "7b67ff65907b6594552bfd5be057f226f25735c20821e143375068aaa6d30796"
+    },
+    {
+      "artist": "Avicii",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Avicii%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 34,
+      "sha256": "82b87465e3c87ee07299475a10e5dd19ce12274d9375599790c7c027a566c4bf"
+    },
+    {
+      "artist": "David Guetta",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22David+Guetta%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 42,
+      "sha256": "552a7271b2f1286fca11bccd31d89b2a02274a0bd2809bd30852894ce04e4afe"
+    },
+    {
+      "artist": "Calvin Harris",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Calvin+Harris%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 41,
+      "sha256": "299d1d68354b9a499744dda89b890ec284a8915bcf5068ec90ab6ac5ee0d21c6"
+    },
+    {
+      "artist": "Tiësto",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Ti%C3%ABsto%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 42,
+      "sha256": "444d827ffafde25871dc42189b0149d816fe3796edd48f613813ddf6dbd03c33"
+    },
+    {
+      "artist": "Armin van Buuren",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Armin+van+Buuren%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "26a194dfdbd4c8e1eddef22a305de1b9d72b454b56a2dd61a4db006a75ff5875"
+    },
+    {
+      "artist": "Skrillex",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Skrillex%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "efeb3d9c7ab56b321e9d111ce9796cc263e81598f38d83698e3416dfd25868ba"
+    },
+    {
+      "artist": "Martin Garrix",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Martin+Garrix%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 32,
+      "sha256": "4f88e1d90fef26a7d37bffb94b409ca79404407b9bc15aa19cd68c7d94e9cde7"
+    },
+    {
+      "artist": "OneRepublic",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22OneRepublic%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "539f50bdfa57dc24ca1d324a7550dd143686a24d3c231fda6f58e8dfbaa96bd4"
+    },
+    {
+      "artist": "Imagine Dragons",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Imagine+Dragons%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "b7a19c7664436fa203bf2988a688f3a3ccf74d69758965745f72ae9e89d2e4e0"
+    },
+    {
+      "artist": "Maroon 5",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Maroon+5%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 46,
+      "sha256": "9919c27123344b093885372191a46605bc19587ceffed06eaae2bc9c2fc125db"
+    },
+    {
+      "artist": "Twenty One Pilots",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Twenty+One+Pilots%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 48,
+      "sha256": "42109358e1336f3c18eefda64a26afcca42aaf77d525fc2aec4b3cb2096a166c"
+    },
+    {
+      "artist": "PSY",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22PSY%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 40,
+      "sha256": "c301ec2dfe35edd9c64dad39d07a68a7afae2af4f9301757badefb20291cdfb3"
+    },
+    {
+      "artist": "BTS",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22BTS%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 67,
+      "sha256": "07e8bff89dd84790b128d4dc49479a7d3723d4a9f6c3b81671e2623ab5aa8117"
+    },
+    {
+      "artist": "BLACKPINK",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22BLACKPINK%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 29,
+      "sha256": "038668abfe3f1c5191ef003b02f81086b47a884a3d66e8b353f2f0af8976e2be"
+    },
+    {
+      "artist": "TWICE",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22TWICE%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "592b3f6bbb683e46010104e4ba6f9caddbf46500b5ea0733b55f7bc64eea7cb5"
+    },
+    {
+      "artist": "Stray Kids",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Stray+Kids%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "a3f8204f6454b498181df58929a6ca6e8bfb5f4d02b1bc8ca2e99cf5efb55ccc"
+    },
+    {
+      "artist": "O-Zone",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22O-Zone%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 43,
+      "sha256": "75d215351d069fee458fc2416d8d84c6ca848938a445e2c1c11416d9e0ad9d0f"
+    },
+    {
+      "artist": "Inna",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Inna%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 45,
+      "sha256": "963cc4aa10f0b6680cc9fbefc0696b44ce0bb477e6f783d5f048690a753d0634"
+    },
+    {
+      "artist": "Pitbull",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Pitbull%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "d5ac907ccbe1f5f34941ec3644468b1a7fa1f174fab39c64a05411f3ee02d829"
+    },
+    {
+      "artist": "LMFAO",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22LMFAO%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "3c79eff0be18a1fbbd3f4ae849afc43aa705b171df72ce6b0c57e94606480d0c"
+    },
+    {
+      "artist": "Crazy Frog",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Crazy+Frog%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 66,
+      "sha256": "59dfd92ea13b5d622c0724552cc95be955c427c4dffa5436be6c67bb2472077f"
+    },
+    {
+      "artist": "Rick Astley",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Rick+Astley%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 54,
+      "sha256": "5aeb832f03f835fbe5796ccc34f42a1fc34386dd3db3116d6e6e07ee789a198a"
+    },
+    {
+      "artist": "Europe",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Europe%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 31,
+      "sha256": "86966e314ee0ec5677a65eb30ee7fecae9ff2076e0666f8a4bf271288c51af65"
+    },
+    {
+      "artist": "Survivor",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Survivor%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 61,
+      "sha256": "7fa97cfeca343da9651788acbdcec7d24d19c257b7a53cdc2355e26d4c608552"
+    },
+    {
+      "artist": "Toto",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Toto%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 43,
+      "sha256": "cd779bf0be2b26318be9964f6dd031913128b4ecd7778b2df4ec96d4f3db206b"
+    },
+    {
+      "artist": "Kansas",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Kansas%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 23,
+      "sha256": "bfeb2ae4727f57714710618ae027291585aec91aeb8dd3962a947706838700a4"
+    },
+    {
+      "artist": "Journey",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Journey%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 28,
+      "sha256": "8a569029afb43a97e4d332e24ff090b7b3dd217c64be27ad9fe8e09c41f4301b"
+    },
+    {
+      "artist": "Boston",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Boston%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "e0c776d1642b18934745d799c19ec9726c89e696964a1d3794614e7b058d8379"
+    },
+    {
+      "artist": "Aerosmith",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Aerosmith%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 50,
+      "sha256": "182ee2755b824eeda57c4f06342532f2e8a0c46e267a62c545d9ee5c33e69c48"
+    },
+    {
+      "artist": "Deep Purple",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Deep+Purple%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 23,
+      "sha256": "75390e6f5901d1268564eabbdca6861134bf6004c392d4acdc71679e4d7ffba4"
+    },
+    {
+      "artist": "Led Zeppelin",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Led+Zeppelin%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 51,
+      "sha256": "6454812e90ebbe232e135c72787ee3f6ab5cb422c1c6f3709d1e33e8a3e6c9b6"
+    },
+    {
+      "artist": "Pink Floyd",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Pink+Floyd%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 25,
+      "sha256": "322842ddf4fbcd846514a571828f2d057dfeac6b62a10af2cb0fe6f66cdf7b5b"
+    },
+    {
+      "artist": "Dire Straits",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Dire+Straits%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 34,
+      "sha256": "46074a659e1269ab393dadb9c075f30d0cdbac9e8c28b3ebff89cba5e7a31760"
+    },
+    {
+      "artist": "Eagles",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Eagles%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 42,
+      "sha256": "dd0958d577221c0bfb361dcb6005810ad5fa2385f27213820e065eef5a1bb16a"
+    },
+    {
+      "artist": "Fleetwood Mac",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Fleetwood+Mac%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "e2fd924df7bd49cbc2ad0082103e2e74cbb5d2d500cfb8e3bc327ab8c1a48bb7"
+    },
+    {
+      "artist": "Bee Gees",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Bee+Gees%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 51,
+      "sha256": "5682ef859f5262576e68483e92dc9f6a15f5f25ee5073e31d795dafd57ff2ce1"
+    },
+    {
+      "artist": "Earth, Wind & Fire",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Earth%2C+Wind+%26+Fire%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 66,
+      "sha256": "7eb2880664d406afd9f2617b07cf47e7177f6a7296342c20b68428776009336c"
+    },
+    {
+      "artist": "Kool & the Gang",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Kool+%26+the+Gang%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "bb3a3fca77692d145c390189ae4a53ea634f4e8df531493c04e04c3b0b83f653"
+    },
+    {
+      "artist": "Jamiroquai",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Jamiroquai%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 42,
+      "sha256": "49d79be55c94181665af671cd5524f812b39d1b78cfb4af1a795d0e20b4e9106"
+    },
+    {
+      "artist": "Sade",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Sade%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 50,
+      "sha256": "17efd73c2bf6d9594436533dd85febd9f4d37f99e3137bc3b4ac234dce484b84"
+    },
+    {
+      "artist": "Sophie Ellis-Bextor",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Sophie+Ellis-Bextor%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 49,
+      "sha256": "aa77c091c110aa44f6c4b7f145e0cacb6216a28156f754b3536ea4112064f969"
+    },
+    {
+      "artist": "Tones and I",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Tones+and+I%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "22a6d75f7f5ba4b37a90b230865d62627765735b34b41a90c78f5c4c11604009"
+    },
+    {
+      "artist": "Кино",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%B8%D0%BD%D0%BE%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 51,
+      "sha256": "65830da22ecee1aadaa22757741dd82e445cccd39975f7e86c1e69e2cca571f5"
+    },
+    {
+      "artist": "Земфира",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%97%D0%B5%D0%BC%D1%84%D0%B8%D1%80%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 75,
+      "sha256": "a06e447493666c68b8e83a30c7738ac208a29899b0a79a4b6d3ef3401e53c540"
+    },
+    {
+      "artist": "Сплин",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D0%BF%D0%BB%D0%B8%D0%BD%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 86,
+      "sha256": "8c66e3c9cc30bfeea5866715cba55c80857b837e1bc5058cef93932b504f14d1"
+    },
+    {
+      "artist": "Би-2",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%91%D0%B8-2%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "fb85e228f297664c9e9d34265dc73e907f3193ff7a8771032c408a1dddf7e59d"
+    },
+    {
+      "artist": "Мумий Тролль",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D1%83%D0%BC%D0%B8%D0%B9+%D0%A2%D1%80%D0%BE%D0%BB%D0%BB%D1%8C%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "ac07d1a9597575858fc62b25763478756916bd77807bbb7bc27c08e92b6e50b5"
+    },
+    {
+      "artist": "Король и Шут",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%BE%D1%80%D0%BE%D0%BB%D1%8C+%D0%B8+%D0%A8%D1%83%D1%82%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 68,
+      "sha256": "97ab8f34db327c9a69f01481fd82b32cf72eedf9c632683fc9b256aac9739b13"
+    },
+    {
+      "artist": "Агата Кристи",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%90%D0%B3%D0%B0%D1%82%D0%B0+%D0%9A%D1%80%D0%B8%D1%81%D1%82%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 83,
+      "sha256": "4fb764f3313b43ed63914beb8fd7540c273420e6fdb167bed14a46fec8665253"
+    },
+    {
+      "artist": "Наутилус Помпилиус",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9D%D0%B0%D1%83%D1%82%D0%B8%D0%BB%D1%83%D1%81+%D0%9F%D0%BE%D0%BC%D0%BF%D0%B8%D0%BB%D0%B8%D1%83%D1%81%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 7,
+      "accepted": 6,
+      "sha256": "f46f5be5e42027457da7d623bc2739fd3f2fcc6ec3f204ddba25c95c421cffc3"
+    },
+    {
+      "artist": "ДДТ",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%94%D0%94%D0%A2%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 83,
+      "sha256": "bf00bf56479c462c14919b3d513066de47a5be48f673cbe3fb308a0b20ae41b5"
+    },
+    {
+      "artist": "Аквариум",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%90%D0%BA%D0%B2%D0%B0%D1%80%D0%B8%D1%83%D0%BC%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 88,
+      "sha256": "69e2b3c6258f6fab6b2f0039074118d1e28636f80c12c3751bcb748b9e221aea"
+    },
+    {
+      "artist": "Машина времени",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%B0%D1%88%D0%B8%D0%BD%D0%B0+%D0%B2%D1%80%D0%B5%D0%BC%D0%B5%D0%BD%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 77,
+      "sha256": "0307c8fa6ced83d0651142245f8dc0fe8453d1e7813ab4e6804fbea1e111b1d9"
+    },
+    {
+      "artist": "Воскресение",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%92%D0%BE%D1%81%D0%BA%D1%80%D0%B5%D1%81%D0%B5%D0%BD%D0%B8%D0%B5%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "c2a743edf374d9fd923b42db0ef18f7de8b6b4e72de3316580b1f4c93901de5c"
+    },
+    {
+      "artist": "Чайф",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A7%D0%B0%D0%B9%D1%84%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 80,
+      "sha256": "205d74ed226cfd0a664c8cb090d92f25405320c2f95c8db6fe9101f569dbf6dd"
+    },
+    {
+      "artist": "Секрет",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D0%B5%D0%BA%D1%80%D0%B5%D1%82%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 71,
+      "sha256": "ea4317f180448986699e9fbc7b6d214c6a7c25f6383fd9e631286e46be0dad0a"
+    },
+    {
+      "artist": "Ночные снайперы",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9D%D0%BE%D1%87%D0%BD%D1%8B%D0%B5+%D1%81%D0%BD%D0%B0%D0%B9%D0%BF%D0%B5%D1%80%D1%8B%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 88,
+      "sha256": "0c49ec8c67047cee40c53d8c63fce571889fbba770143f23397ed32822791730"
+    },
+    {
+      "artist": "Сурганова и Оркестр",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D1%83%D1%80%D0%B3%D0%B0%D0%BD%D0%BE%D0%B2%D0%B0+%D0%B8+%D0%9E%D1%80%D0%BA%D0%B5%D1%81%D1%82%D1%80%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 75,
+      "sha256": "f8ca3a1f9b4dfc63f586eabdf0d67e60f5902c957fffd54331b2496e55b246c3"
+    },
+    {
+      "artist": "Мельница",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%B5%D0%BB%D1%8C%D0%BD%D0%B8%D1%86%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 79,
+      "sha256": "09f5b49e52e23f2ee6a81bd5d87b3df7498db3c012f4494814d36463c6dcd45e"
+    },
+    {
+      "artist": "Ария",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%90%D1%80%D0%B8%D1%8F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "038ec543a0e736fb73937f79fadb51a62a3f7df42229fb1ec51fe2466f5c4dfc"
+    },
+    {
+      "artist": "Кипелов",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%B8%D0%BF%D0%B5%D0%BB%D0%BE%D0%B2%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 53,
+      "sha256": "ed50db28ae8eb76da224360d02bf5c22541bc2e94b0f85c200e4d79e4de9c0c9"
+    },
+    {
+      "artist": "Эпидемия",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%AD%D0%BF%D0%B8%D0%B4%D0%B5%D0%BC%D0%B8%D1%8F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 77,
+      "sha256": "ec5f33f4f4d9e9a28094ac1feb6f7de0a07ffaa670f48f82c82cba678215335a"
+    },
+    {
+      "artist": "Пикник",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9F%D0%B8%D0%BA%D0%BD%D0%B8%D0%BA%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "8c3d34ba6ef1755c4533321f85dba369c964665d548643bcb098c529fe94055a"
+    },
+    {
+      "artist": "Алиса",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%90%D0%BB%D0%B8%D1%81%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "264720afcc2e966401f6dd28e230de7a8df34314c1f9da69f61bad60244d041d"
+    },
+    {
+      "artist": "Гражданская Оборона",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%93%D1%80%D0%B0%D0%B6%D0%B4%D0%B0%D0%BD%D1%81%D0%BA%D0%B0%D1%8F+%D0%9E%D0%B1%D0%BE%D1%80%D0%BE%D0%BD%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 83,
+      "sha256": "4bcc4fd4dded7e851b8f1b09d0f6f9f980c834efcaa5d2d81998d49ef2460cdb"
+    },
+    {
+      "artist": "Сектор газа",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D0%B5%D0%BA%D1%82%D0%BE%D1%80+%D0%B3%D0%B0%D0%B7%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 81,
+      "sha256": "ec01e389a81f0e32afeac38d35eb3d6dd0a676fbd485e74824165ba2b38e61e1"
+    },
+    {
+      "artist": "Ленинград",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9B%D0%B5%D0%BD%D0%B8%D0%BD%D0%B3%D1%80%D0%B0%D0%B4%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 74,
+      "sha256": "b5c0648a7eb9b5aaf07b482c7aaee0dbad92babee1d30cc68498d3ab37fa9d1f"
+    },
+    {
+      "artist": "Жуки",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%96%D1%83%D0%BA%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 95,
+      "accepted": 45,
+      "sha256": "d4cd83790190df7c3c65d05265b91a40939b6f7ca3e11af83f43df96307a2ce4"
+    },
+    {
+      "artist": "Звери",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%97%D0%B2%D0%B5%D1%80%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "7df866c3582f5193ec72c556aa85d005b7e6b207ff08915911e10c20e81271dd"
+    },
+    {
+      "artist": "МультFильмы",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D1%83%D0%BB%D1%8C%D1%82F%D0%B8%D0%BB%D1%8C%D0%BC%D1%8B%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 87,
+      "sha256": "e75dd5448f09bb1db6baefef43fb5979494bc3fa91b9c03274e23861bb6e71e4"
+    },
+    {
+      "artist": "Танцы Минус",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A2%D0%B0%D0%BD%D1%86%D1%8B+%D0%9C%D0%B8%D0%BD%D1%83%D1%81%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "33260402ed56937fd708c84510c3bd573c58df386ca05fe2250f4e3a65c5f3dc"
+    },
+    {
+      "artist": "7Б",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%227%D0%91%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 79,
+      "sha256": "0b423453567deb12781277347c65aea77b4105e26943710f4b60f9eee88d57fe"
+    },
+    {
+      "artist": "Пилот",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9F%D0%B8%D0%BB%D0%BE%D1%82%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 92,
+      "sha256": "ff2898fdb434266ba50306593fcd41597308e2493cda96adb4664dc048ca5480"
+    },
+    {
+      "artist": "Смысловые Галлюцинации",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D0%BC%D1%8B%D1%81%D0%BB%D0%BE%D0%B2%D1%8B%D0%B5+%D0%93%D0%B0%D0%BB%D0%BB%D1%8E%D1%86%D0%B8%D0%BD%D0%B0%D1%86%D0%B8%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 72,
+      "sha256": "9d18307d50085c7423546690459ecfc6707c21a9a171b199cb35ad6878a6619c"
+    },
+    {
+      "artist": "Ундервуд",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A3%D0%BD%D0%B4%D0%B5%D1%80%D0%B2%D1%83%D0%B4%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 84,
+      "sha256": "666ce14cd00e83a1a686806e22fb0d1e07d0d95b0bcc82aee5bc4a39a98ac50d"
+    },
+    {
+      "artist": "Несчастный случай",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9D%D0%B5%D1%81%D1%87%D0%B0%D1%81%D1%82%D0%BD%D1%8B%D0%B9+%D1%81%D0%BB%D1%83%D1%87%D0%B0%D0%B9%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "784c92b35eafdca075edb3383dd7611340e6a7cc7a336b9db1c0f74140a2c027"
+    },
+    {
+      "artist": "Браво",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%91%D1%80%D0%B0%D0%B2%D0%BE%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "cd56ef06b093484d2c69309a146e5e9fed88a419a988d16b64d16cc56baa9381"
+    },
+    {
+      "artist": "Любэ",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9B%D1%8E%D0%B1%D1%8D%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "bc79a344759b755f21a5a001a8492642f19efca36645592c5e389dca0a0e8ede"
+    },
+    {
+      "artist": "Дискотека Авария",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%94%D0%B8%D1%81%D0%BA%D0%BE%D1%82%D0%B5%D0%BA%D0%B0+%D0%90%D0%B2%D0%B0%D1%80%D0%B8%D1%8F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "ab282a748275dd9eeec89210c9923c0d41b3b6a3a7ef6007ab672b46d0192467"
+    },
+    {
+      "artist": "Руки Вверх!",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A0%D1%83%D0%BA%D0%B8+%D0%92%D0%B2%D0%B5%D1%80%D1%85%21%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 82,
+      "sha256": "078fbf2a86bf31af6e7427157c5fca5bae671e91927aaba1e099d75ff281b4bc"
+    },
+    {
+      "artist": "Отпетые мошенники",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9E%D1%82%D0%BF%D0%B5%D1%82%D1%8B%D0%B5+%D0%BC%D0%BE%D1%88%D0%B5%D0%BD%D0%BD%D0%B8%D0%BA%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 56,
+      "sha256": "f552cdd0a171a08337dfe34e74719a0f4d2d175d7c33fef30432dab54d041f3a"
+    },
+    {
+      "artist": "Иванушки International",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%98%D0%B2%D0%B0%D0%BD%D1%83%D1%88%D0%BA%D0%B8+International%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 62,
+      "sha256": "1a85398d8f8c481252d7267a9391dd32a91a551fca482d84581fa0197d7f6bbd"
+    },
+    {
+      "artist": "Демо",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%94%D0%B5%D0%BC%D0%BE%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 58,
+      "sha256": "17fe88c81d20b04a69a37336df8f7b0ed0ff4f6fc03162f18c4467dd25ef78ed"
+    },
+    {
+      "artist": "Вирус!",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%92%D0%B8%D1%80%D1%83%D1%81%21%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 72,
+      "sha256": "63cdac63a08c071a99c59d02c7683245661b014507179960ccae7b3877c3ecdd"
+    },
+    {
+      "artist": "Краски",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D1%80%D0%B0%D1%81%D0%BA%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 67,
+      "sha256": "7ee8e91f5578e130e5893f12c4164815158c84621f8418b75ba7f15fa12279c3"
+    },
+    {
+      "artist": "Пропаганда",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9F%D1%80%D0%BE%D0%BF%D0%B0%D0%B3%D0%B0%D0%BD%D0%B4%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 70,
+      "sha256": "9e6b6996bb5d0b29b53e17dc63a4d7be2eaa5907d99d710e08bc74e08237c0a2"
+    },
+    {
+      "artist": "Технология",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A2%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D1%8F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 70,
+      "sha256": "4ee30743873076e31654c44275a92db94abf3b7e996b44b8427c6205e0d04fc5"
+    },
+    {
+      "artist": "Мираж",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%B8%D1%80%D0%B0%D0%B6%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 40,
+      "sha256": "1b0b16d4d6b4bcccb74e9762879b752436e457652afc6238825a15d99ce1eebd"
+    },
+    {
+      "artist": "Комбинация",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%BE%D0%BC%D0%B1%D0%B8%D0%BD%D0%B0%D1%86%D0%B8%D1%8F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 69,
+      "sha256": "73741712f34ea6c7ecdfe77ff948f5b16e45214dc59efba69c15e2ce723f3ffc"
+    },
+    {
+      "artist": "На-На",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9D%D0%B0-%D0%9D%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 66,
+      "sha256": "7dc6f074c80e6066d99375b6627fe7fe5f386a5fffd26950bf1766ebd0c09eef"
+    },
+    {
+      "artist": "Ласковый май",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9B%D0%B0%D1%81%D0%BA%D0%BE%D0%B2%D1%8B%D0%B9+%D0%BC%D0%B0%D0%B9%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 78,
+      "sha256": "ade23dce5a0e3bd471c1cef18d749e134cab8718c3aa20df9fc80df28351e87b"
+    },
+    {
+      "artist": "Юрий Шатунов",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%AE%D1%80%D0%B8%D0%B9+%D0%A8%D0%B0%D1%82%D1%83%D0%BD%D0%BE%D0%B2%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 85,
+      "sha256": "4c713f26c7adcc3bd23024df9adef56183895e2bd9772e905268d2371c83e4b7"
+    },
+    {
+      "artist": "Макс Корж",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%B0%D0%BA%D1%81+%D0%9A%D0%BE%D1%80%D0%B6%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 84,
+      "sha256": "8bc54dba65056050674c5fabbc39fad1bbef3d651dfe1cba2d36c7651789c406"
+    },
+    {
+      "artist": "Баста",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%91%D0%B0%D1%81%D1%82%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "f67e2b09b7544ae91758afad302e1147a34480e101afc4f78ebba37cf5d9416f"
+    },
+    {
+      "artist": "Каста",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%B0%D1%81%D1%82%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 83,
+      "sha256": "b7846264c77d6611d291ff5ca2a7394654ac849cf7ba05b9f860e0b0a51c5a05"
+    },
+    {
+      "artist": "Noize MC",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Noize+MC%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 82,
+      "sha256": "4a96a073ef691d0a75d2430a2eec9f738811f903f415c1e435f634c87364dcb3"
+    },
+    {
+      "artist": "Oxxxymiron",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Oxxxymiron%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 95,
+      "sha256": "5a5f109769abd480aeab44a041e7cdc3a95f2b485ec3ce69f0eb274bc3d5ca11"
+    },
+    {
+      "artist": "Скриптонит",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A1%D0%BA%D1%80%D0%B8%D0%BF%D1%82%D0%BE%D0%BD%D0%B8%D1%82%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 85,
+      "sha256": "fb140b97d9b83ddbcfa0a5f3430640790ee95038521934660e676e84ab599a42"
+    },
+    {
+      "artist": "Егор Крид",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%95%D0%B3%D0%BE%D1%80+%D0%9A%D1%80%D0%B8%D0%B4%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 91,
+      "sha256": "c54ec876be743dc4aac029986254c33d1c1d9e8cfb23808aece05d5eb38b0fd3"
+    },
+    {
+      "artist": "Мот",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%BE%D1%82%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 90,
+      "sha256": "2c6b70826a1567eda5f896a2fd6794e8e49368393d4f67c962b9991cc3ac2b89"
+    },
+    {
+      "artist": "Моргенштерн",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%BE%D1%80%D0%B3%D0%B5%D0%BD%D1%88%D1%82%D0%B5%D1%80%D0%BD%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 0,
+      "accepted": 0,
+      "sha256": "50f481a487e0e35b715cfa6af68a6745bdd9e8f825b981e95764565a983b7947"
+    },
+    {
+      "artist": "Элджей",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%AD%D0%BB%D0%B4%D0%B6%D0%B5%D0%B9%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 85,
+      "sha256": "95a2d2cdeffb84e9cc93bdb3b330052b85682a82fa0a1617e690669ddcbeccba"
+    },
+    {
+      "artist": "Feduk",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Feduk%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 95,
+      "sha256": "0d99ca82077620acffd21403f3d959426152127dc6efba1c892d241dc7c586bb"
+    },
+    {
+      "artist": "MATRANG",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22MATRANG%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 51,
+      "accepted": 51,
+      "sha256": "5b78eecb5a30ca879382368ec6540f0b8318f07c1576cda780599f686c261ba6"
+    },
+    {
+      "artist": "ЛСП",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9B%D0%A1%D0%9F%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 91,
+      "sha256": "bd7d2ee999e912a12b4c3eeb3adbfd9d7ecd8e6bd255587f42354f194074701a"
+    },
+    {
+      "artist": "Хлеб",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%A5%D0%BB%D0%B5%D0%B1%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 81,
+      "sha256": "3af2cb3f9d663f7077501debde9a7739597fa523bade8b47eb69bdf9d11cfa90"
+    },
+    {
+      "artist": "Грибы",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%93%D1%80%D0%B8%D0%B1%D1%8B%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 45,
+      "accepted": 42,
+      "sha256": "570ea7cc1432edd90ac3ab46916d23b5efacac325f368b0d043fca4a79f41763"
+    },
+    {
+      "artist": "Клава Кока",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9A%D0%BB%D0%B0%D0%B2%D0%B0+%D0%9A%D0%BE%D0%BA%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 73,
+      "accepted": 69,
+      "sha256": "25a25b9d11bce84d3bc22cc4c4771752ef382c23555c19f8fe69f283cb1b34e7"
+    },
+    {
+      "artist": "Zivert",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Zivert%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 64,
+      "sha256": "c0801c8eccd8fc4aada7f5097ed2dbb3c8442a1b111e08edfbc7ecd5623f2061"
+    },
+    {
+      "artist": "Artik & Asti",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Artik+%26+Asti%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 65,
+      "sha256": "277a8a9f2e20b7e198a0f84eb8e04710c9174b908e195c1db6555e7ffc2dadcd"
+    },
+    {
+      "artist": "JONY",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22JONY%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 29,
+      "sha256": "d936f00530c6ed5c810f433a771b1caade9712d2692dabce77d5d0c40c2e9ad7"
+    },
+    {
+      "artist": "HammAli & Navai",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22HammAli+%26+Navai%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 56,
+      "accepted": 50,
+      "sha256": "6f248179a995886ff61d0a1f4c1600a0476e676143bdcd8becb2891928f33f72"
+    },
+    {
+      "artist": "Miyagi & Andy Panda",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22Miyagi+%26+Andy+Panda%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 24,
+      "accepted": 18,
+      "sha256": "88daa2c0c64def70a4f3af9fcb51fd403f8a0363a69f878ff821177d67f80dfa"
+    },
+    {
+      "artist": "Люся Чеботина",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9B%D1%8E%D1%81%D1%8F+%D0%A7%D0%B5%D0%B1%D0%BE%D1%82%D0%B8%D0%BD%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 38,
+      "accepted": 37,
+      "sha256": "3fcd33e713520b9422582412ffc792019a48e6e8d231ea526301228c03e2291d"
+    },
+    {
+      "artist": "Мари Краймбрери",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%B0%D1%80%D0%B8+%D0%9A%D1%80%D0%B0%D0%B9%D0%BC%D0%B1%D1%80%D0%B5%D1%80%D0%B8%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 89,
+      "sha256": "957f84c72095ac69778baacd791c7467312b4c0d5b8f3dcd9cda40d77bc22501"
+    },
+    {
+      "artist": "Дора",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%94%D0%BE%D1%80%D0%B0%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 94,
+      "accepted": 88,
+      "sha256": "8ef1f6612ac791b381166c9cc329c30d43da176a9645312f7865e8fdca595110"
+    },
+    {
+      "artist": "Моя Мишель",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%9C%D0%BE%D1%8F+%D0%9C%D0%B8%D1%88%D0%B5%D0%BB%D1%8C%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 85,
+      "sha256": "b6b36e65de5be6191e2e0c85ccaee700d98d15603da353d693ba70bcde9bc057"
+    },
+    {
+      "artist": "Дайте танк (!)",
+      "url": "https://musicbrainz.org/ws/2/recording/?query=artist%3A%22%D0%94%D0%B0%D0%B9%D1%82%D0%B5+%D1%82%D0%B0%D0%BD%D0%BA+%28%21%29%22&fmt=json&limit=100",
+      "status": 200,
+      "ok": true,
+      "received": 100,
+      "accepted": 93,
+      "sha256": "1820a5a7a2ffcd59a810e34ba5aeaaa32974845830e17573bbc4dd27261d995a"
+    }
+  ]
+}

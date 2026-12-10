@@ -4,6 +4,7 @@ import type { CloudGame,CloudMedia,CloudPresence,CloudRepository,CloudSession,Co
 import { createGame } from '../engine/index';
 import { rehearsalScenario } from '../engine/rehearsal-content';
 import type { Actor,AuthSession,GameCommand,GameView } from '../shared/model';
+import { validateSnapshot } from '../shared/schema';
 
 class MemoryDatabase implements CloudRepository {
   clock=100000;game:CloudGame; sessions=new Map<string,CloudSession>();presences=new Map<string,CloudPresence>();medias:CloudMedia[]=[];commands=new Map<string,unknown>();
@@ -29,6 +30,101 @@ async function fixture(options:Partial<CloudOptions>={}){const db=new MemoryData
   async function command(c:GameCommand,token=tokens.admin,clientId='test-host-main',id=crypto.randomUUID(),expectedRevision?:number){return api('/api/command',token,{id,command:c,...(expectedRevision===undefined?{}:{expectedRevision})},clientId);}
   async function join(teamId:string){return(await api<AuthSession>('/api/join','',{code:'202727',name:'Капитан '+teamId,teamId})).data;}
   return{db,tokens,api,response,command,join,handler};}
+
+async function automaticFixture(){
+  const f=await fixture();const captains=await Promise.all(['polar','citrus','midnight'].map(f.join));
+  const question=f.db.game.scenario.rounds[0].questions[0];Object.assign(question,{kind:'film',image:'assets/figures/figure-01.webp',mediaId:null,durations:[3,5,8],alternatives:[]});
+  f.db.game.state.settings.answerMode='automatic';f.db.game.scenario.settings.answerMode='automatic';
+  Object.assign(f.db.game.state,{phase:'question-ready',hintIndex:0,audioCueId:'automatic-figure-cue',questionStartScores:Object.fromEntries(f.db.game.state.teams.map(t=>[t.id,t.score]))});
+  expect((await f.command({type:'play'})).data.ok).toBe(true);
+  return{...f,captains,question};
+}
+
+describe('cloud automatic answer protocol',()=>{
+  it('accepts three concurrent stale-revision answers with CAS retries and never duplicates final awards',async()=>{
+    const f=await automaticFixture();const revision=f.db.game.revision;f.db.clock+=50;
+    const ids=f.captains.map(()=>crypto.randomUUID());
+    const results=await Promise.all(f.captains.map((captain,i)=>f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},captain.token,'auto-captain-'+i,ids[i],revision)));
+    expect(results.every(result=>result.status===200&&result.data.ok)).toBe(true);
+    expect(f.db.game.state.teams.map(team=>team.score).sort((a,b)=>a-b)).toEqual([3,4,5]);
+    expect(f.db.game.state.teams.reduce((sum,team)=>sum+team.correctAnswers,0)).toBe(3);
+    expect(f.db.game.state.answerSubmissions).toHaveLength(3);expect(f.db.game.state.resolved).toBe(true);
+    const view=(await f.api<GameView>('/api/view',f.captains[0].token)).data;
+    expect(view.answerStatus?.results?.map(row=>row.order)).toEqual([1,2,3]);
+    expect(view.answerStatus?.results?.every(row=>row.elapsedMs===50)).toBe(true);
+    const before=structuredClone(f.db.game.state);
+    const repeated=await Promise.all(f.captains.map((captain,i)=>f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},captain.token,'auto-captain-'+i,ids[i],revision)));
+    expect(repeated.every(result=>result.data.ok&&result.data.duplicate)).toBe(true);expect(f.db.game.state).toEqual(before);
+  });
+
+  it('deduplicates concurrent copies before completion, hides other answers and exports a valid private snapshot',async()=>{
+    const f=await automaticFixture();const captain=f.captains[0];const id=crypto.randomUUID();const command:GameCommand={type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'};
+    const results=await Promise.all([f.command(command,captain.token,'auto-copy-one',id,0),f.command(command,captain.token,'auto-copy-two',id,0)]);
+    expect(results.every(result=>result.data.ok)).toBe(true);expect(results.filter(result=>result.data.duplicate)).toHaveLength(1);
+    expect(f.db.game.state.answerSubmissions).toHaveLength(1);expect(f.db.game.state.teams.every(team=>team.score===0&&team.correctAnswers===0)).toBe(true);
+    const own=(await f.api<GameView>('/api/view',captain.token)).data;expect(own.answerStatus?.ownAnswer?.correct).toBe(true);
+    const other=(await f.api<GameView>('/api/view',f.captains[1].token)).data;const publicPayload=JSON.stringify(other);
+    for(const secret of ['CLOUD_PRIVATE_ANSWER','answerSubmissions','automaticScores','answerOpenedAt','answerHintIndex'])expect(publicPayload).not.toContain(secret);
+    expect(other.answerStatus?.results).toBeUndefined();expect(other.answerStatus?.submittedTeamIds).toEqual(['polar']);
+    expect((await f.api('/api/admin/snapshot',f.captains[1].token)).status).toBe(403);
+    const snapshot=(await f.api('/api/admin/snapshot')).data;expect(validateSnapshot(snapshot).state.answerSubmissions?.[0].correct).toBe(true);
+    expect(snapshot.state.answerSubmissions[0].text).toBe('CLOUD_PRIVATE_ANSWER');
+  });
+
+  it('rejects forged question, hint, clock and captain claims at HTTP without changing submitted answers',async()=>{
+    const f=await automaticFixture();const spectator=await f.join('polar');const captain=f.captains[0];const command:GameCommand={type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'};
+    expect((await f.command(command,spectator.token,'auto-spectator')).data.code).toBe('CAPTAIN_REQUIRED');
+    expect((await f.command({...command,teamId:'citrus'},captain.token,'auto-cross-team')).data.code).toBe('FORBIDDEN');
+    expect((await f.command({...command,questionId:'old-question'},captain.token,'auto-old-question')).data.code).toBe('STALE_QUESTION');
+    expect((await f.command({...command,hintIndex:1},captain.token,'auto-old-hint')).data.code).toBe('STALE_HINT');
+    expect((await f.command({...command,answerId:'unknown-choice'},captain.token,'auto-unknown')).data.code).toBe('ANSWER_NOT_FOUND');
+    for(const invalid of [{type:'submitAnswer',text:'film'},{type:'submitAnswer',questionId:f.question.id},{...command,receivedAt:1}]){
+      const result=await f.api('/api/command',captain.token,{id:crypto.randomUUID(),command:invalid},'auto-invalid');expect(result.status).toBe(400);expect(result.data.code).toBe('INVALID_INPUT');
+    }
+    f.db.game.state.teams[0].captainId=spectator.actor.id;
+    expect((await f.command(command,captain.token,'auto-previous-cap')).data.code).toBe('CAPTAIN_REQUIRED');
+    expect(f.db.game.state.answerSubmissions).toEqual([]);expect(f.db.game.state.teams.every(team=>team.score===0)).toBe(true);
+  });
+
+  it('advances after all wrong attempts, permits retries only on the actual next clue and preserves server order',async()=>{
+    const f=await automaticFixture();const revision=f.db.game.revision;
+    const first=await Promise.all(f.captains.map((captain,i)=>f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'WRONG_PRIVATE_GUESS_'+i},captain.token,'auto-first-'+i,crypto.randomUUID(),revision)));
+    expect(first.every(result=>result.data.ok)).toBe(true);expect(f.db.game.state.phase).toBe('question-ready');expect(f.db.game.state.hintIndex).toBe(1);expect(f.db.game.state.answerHintIndex).toBe(0);
+    expect((await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},f.captains[0].token,'auto-premature')).data.code).toBe('ALREADY_ANSWERED');
+    expect((await f.command({type:'play'})).data.ok).toBe(true);expect(f.db.game.state.answerHintIndex).toBe(1);
+    expect((await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},f.captains[0].token,'auto-stale-tier')).data.code).toBe('STALE_HINT');
+    const second=await Promise.all(f.captains.map((captain,i)=>f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:1,text:'CLOUD_PRIVATE_ANSWER'},captain.token,'auto-second-'+i,crypto.randomUUID(),revision)));
+    expect(second.every(result=>result.data.ok)).toBe(true);expect(f.db.game.state.phase).toBe('reveal');expect(f.db.game.state.answerSubmissions).toHaveLength(6);
+    expect(f.db.game.state.teams.map(team=>team.score).sort((a,b)=>a-b)).toEqual([2,3,4]);expect(f.db.game.state.teams.map(team=>team.wrongAnswers)).toEqual([1,1,1]);
+    expect(validateSnapshot((await f.api('/api/admin/snapshot')).data).state.automaticScores?.[f.question.id]).toHaveLength(3);
+  });
+
+  it.each(['export','backup','legacy','paused'] as const)('restores %s answering time without charging teams for time spent in the saved copy',async(kind)=>{
+    const f=await automaticFixture();f.db.clock=100050;
+    expect((await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},f.captains[0].token,'recovery-first')).data.ok).toBe(true);
+    f.db.clock=100100;
+    if(kind==='paused')expect((await f.command({type:'pause'})).data.ok).toBe(true);
+    let snapshot=(await f.api('/api/admin/snapshot')).data;
+    expect(snapshot.exportedAt).toBe(100100);
+    const originalReceipt=structuredClone(snapshot.state.answerSubmissions[0]);
+    const backup=kind==='backup'?(await f.api('/api/admin/backup',f.tokens.admin,{})).data:null;
+    if(kind==='legacy'){snapshot=structuredClone(snapshot);delete snapshot.exportedAt;}
+    f.db.clock=200000;
+    const restored=kind==='backup'?await f.api('/api/admin/restore',f.tokens.admin,{id:backup.id}):await f.api('/api/admin/snapshot',f.tokens.admin,{snapshot});
+    expect(restored.status).toBe(200);expect(f.db.game.state.phase).toBe('technical-pause');
+    expect(f.db.game.state.answerSubmissions?.[0]).toEqual(originalReceipt);
+    f.db.clock=200500;await f.db.touch('test-tv-primary',{id:'tv-actor',role:'tv',name:'Телевизор'},false);
+    expect((await f.command({type:'resume',enabled:false})).data.ok).toBe(true);
+    expect((await f.command({type:'play'})).data.ok).toBe(true);
+    f.db.clock=200550;
+    const second=await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},f.captains[1].token,'recovery-second');
+    expect(second.data.ok).toBe(true);expect(second.data.view.answerStatus.ownAnswer.elapsedMs).toBe(kind==='legacy'?100:150);
+    expect(f.db.game.state.answerSubmissions?.[0]).toEqual(originalReceipt);
+    f.db.clock=200600;expect((await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'},f.captains[2].token,'recovery-third')).data.ok).toBe(true);
+    expect(f.db.game.state.teams.map(team=>team.score)).toEqual([5,4,3]);
+    expect(validateSnapshot((await f.api('/api/admin/snapshot')).data).state.automaticScores?.[f.question.id].map(row=>row.teamId)).toEqual(['polar','citrus','midnight']);
+  });
+});
 
 describe('cloud HTTP game protocol',()=>{
   it('reads tour scenarios, dynamic sessions and ranged media without touching or ticking a due live game',async()=>{

@@ -1,3 +1,4 @@
+import { restoreAnswerClock } from '../../shared/answer-clock';
 import type { Actor, AuthSession, CommandResult, ConnectionState, GameCommand, GameState, GameView, MediaRecord, Scenario, ShowClient } from '../../shared/model';
 import { applyCommand, createGame, currentQuestion, viewFor } from '../../engine/index';
 import { rehearsalScenario } from '../../engine/rehearsal-content';
@@ -13,8 +14,8 @@ const backup = (s: Saved, id = randomId(), at = Date.now()) => { s.backups = [..
 const clearUndo = (s: Saved) => { s.undo = []; s.undoTypes = []; };
 const resolveMedia = (s: Saved, id: string) => { const seen = new Set<string>(); while (s.mediaAliases?.[id] && !seen.has(id)) { seen.add(id); id = s.mediaAliases[id]; } return id; };
 const remapScenario = (s: Saved, scenario: Scenario) => { for (const q of [...scenario.rounds.flatMap(r => r.questions), ...scenario.reserves, ...scenario.tieBreakers]) if (q.mediaId) q.mediaId = resolveMedia(s, q.mediaId); };
-function restore(s: Saved, state: GameState, scenario: Scenario, imported = false) {
-  const restored = structuredClone(state); const pack = structuredClone(scenario);
+function restore(s: Saved, state: GameState, scenario: Scenario, imported = false, savedAt?: number) {
+  const restored = structuredClone(state); restoreAnswerClock(restored, Date.now(), savedAt); const pack = structuredClone(scenario);
   if (imported) { remapScenario(s, pack); for (const t of restored.teams) if (t.avatarId) t.avatarId = resolveMedia(s, t.avatarId); }
   restored.id = s.state.id; restored.mode = 'rehearsal'; restored.revision = s.state.revision + 1;
   for (const team of restored.teams) { const current = s.state.teams.find(t => t.id === team.id)!; team.members = structuredClone(current.members); team.captainId = current.captainId; team.ready = current.ready; }
@@ -172,18 +173,18 @@ export class LocalShowClient implements ShowClient {
     if (path === '/api/admin/scenario' && method === 'GET' || path === '/api/admin/export') return structuredClone(this.saved.scenario) as T;
     if (path === '/api/tv-session') return { token: 'rehearsal:tv', actor: localActor('rehearsal:tv'), gameId: 'browser-rehearsal', expiresAt: Date.now() + 86400_000 } as T;
     if (path === '/api/admin/history') return this.saved.history as T;
-    if (path === '/api/admin/snapshot' && method === 'GET') return { schemaVersion: 1, scenario: structuredClone(this.saved.scenario), state: structuredClone(this.saved.state) } as T;
+    if (path === '/api/admin/snapshot' && method === 'GET') return { schemaVersion: 1, exportedAt: Date.now(), scenario: structuredClone(this.saved.scenario), state: structuredClone(this.saved.state) } as T;
     if (path === '/api/admin/snapshot' && method === 'POST') {
       const snapshot = validateSnapshot(body.snapshot ?? body);
       await this.mutate(s => {
         if (body.expectedRevision !== undefined && body.expectedRevision !== s.state.revision) throw Object.assign(new Error('Состояние уже изменилось. Обновите игру перед восстановлением.'), { status: 409 });
-        restore(s, snapshot.state, snapshot.scenario, true);
+        restore(s, snapshot.state, snapshot.scenario, true, snapshot.exportedAt);
       });
       return this.cached as T;
     }
     if (path === '/api/admin/backups') return this.saved.backups.map(({ id, at }) => ({ id, at })) as T;
     if (path === '/api/admin/backup') { const id = randomId(); const at = Date.now(); await this.mutate(s => { backup(s, id, at); }); return { id, at } as T; }
-    if (path === '/api/admin/restore') { await this.mutate(s => { const b = s.backups.find(b => b.id === body.id); if (!b) throw new Error('Копия не найдена.'); restore(s, b.state, b.scenario); }); return this.cached as T; }
+    if (path === '/api/admin/restore') { await this.mutate(s => { const b = s.backups.find(b => b.id === body.id); if (!b) throw new Error('Копия не найдена.'); restore(s, b.state, b.scenario, false, b.at); }); return this.cached as T; }
     if ((path === '/api/admin/scenario' && method === 'PUT') || path === '/api/admin/import') { const scenario = scenarioSchema.parse(body.scenario ?? body) as Scenario; await this.mutate(s => { if (path.endsWith('/import')) remapScenario(s, scenario); replaceScenario(s, scenario, body.expectedRevision); }); return scenario as T; }
     if ((path === '/api/admin/media' || path === '/api/avatar') && method === 'POST') {
       const file = (body as FormData).get('file'); if (!(file instanceof File) || !file.size || file.size > MAX_FILE) throw new Error('Выберите непустой файл размером до 96 МБ.');

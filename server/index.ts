@@ -1,3 +1,4 @@
+import { restoreAnswerClock } from '../shared/answer-clock';
 import express from 'express';
 import helmet from 'helmet';
 import multer from 'multer';
@@ -109,7 +110,7 @@ export function createShowServer(options: Options = {}) {
     return actor;
   };
   const socketsFor = (id: string) => [...io.sockets.sockets.values()].filter(s => s.data.session?.gameId === id);
-  const needsAudio = (q: Question) => q.kind !== 'quote' || !!q.mediaId;
+  const needsAudio = (q: Question) => !q.image && q.kind !== 'quote' || !!q.mediaId;
   function mediaProblem(q: Question | null, gameId: string): string | null {
     if (!q || !needsAudio(q)) return null;
     const media = q.mediaId ? store.getMedia(q.mediaId, gameId) : null;
@@ -153,7 +154,7 @@ export function createShowServer(options: Options = {}) {
     if (!rate || Date.now() - rate.started > 1000) commandRates.set(rateKey, { started: Date.now(), count: 1 });
     else if (++rate.count > (trusted(actor.role) || actor.role === 'tv' ? 60 : 20)) return { ok: false, code: 'RATE_LIMIT', error: 'Слишком много действий. Подождите секунду.' };
     if (packet.command.type === 'tick') return { ok: false, code: 'FORBIDDEN', error: 'Таймером управляет сервер.' };
-    if (packet.expectedRevision !== undefined && packet.expectedRevision !== game.state.revision && !['buzz', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready', 'pause'].includes(packet.command.type)) return { ok: false, code: 'CONFLICT', error: 'Состояние уже изменил другой ведущий. Экран обновлён — повторите действие.', view: getView(session) };
+    if (packet.expectedRevision !== undefined && packet.expectedRevision !== game.state.revision && !['buzz', 'submitAnswer', 'reaction', 'audioClaim', 'audioReady', 'audioEnded', 'ready', 'pause'].includes(packet.command.type)) return { ok: false, code: 'CONFLICT', error: 'Состояние уже изменил другой ведущий. Экран обновлён — повторите действие.', view: getView(session) };
     if (['audioClaim','audioReady','audioEnded'].includes(packet.command.type)) {
       if (actor.role !== 'tv' || !socket || socket.data.preview) return { ok: false, code: 'FORBIDDEN', error: 'Аудио подтверждает только подключённый эфирный телевизор.' };
       if (!packet.command.cueId || packet.command.cueId !== game.state.audioCueId) return { ok: false, code: 'STALE_CUE', error: 'Подтверждение относится к другому аудиофрагменту.', view: getView(session) };
@@ -226,6 +227,7 @@ export function createShowServer(options: Options = {}) {
   });
   app.get('/api/session', auth, (req, res) => { const session = (req as AuthRequest).session; res.json({ ...session, actor: runtimeActor(session) }); });
   app.get('/api/view', auth, (req, res) => res.json(getView((req as AuthRequest).session)));
+  app.get('/api/tour/scenario', auth, staff, (req, res) => res.json(getGame(req).scenario));
   app.post('/api/command', auth, (req, res) => res.json(processCommand((req as AuthRequest).session, req.body)));
   app.post('/api/tv-session', auth, staff, (req, res) => res.json(store.session({ id: randomUUID(), role: 'tv', name: 'Эфирный экран' }, (req as AuthRequest).session.gameId)));
   app.post('/api/rehearsal/session', auth, staff, (req, res) => {
@@ -264,11 +266,11 @@ export function createShowServer(options: Options = {}) {
   app.put('/api/admin/scenario', (req, res) => { const scenario = replaceScenario(req, req.body.scenario ?? req.body); broadcast(sessionOf(req).gameId); res.json(scenario); });
   app.post('/api/admin/import', (req, res) => { const scenario = replaceScenario(req, req.body.scenario ?? req.body, true); broadcast(sessionOf(req).gameId); res.json(scenario); });
   app.get('/api/admin/export', (req, res) => res.json(getGame(req).scenario));
-  app.get('/api/admin/snapshot', (req, res) => { const game = getGame(req); res.json({ schemaVersion: 1, scenario: game.scenario, state: game.state }); });
+  app.get('/api/admin/snapshot', (req, res) => { const game = getGame(req); res.json({ schemaVersion: 1, exportedAt: Date.now(), scenario: game.scenario, state: game.state }); });
   app.post('/api/admin/snapshot', (req, res) => {
     const game = getGame(req); const snapshot = validateSnapshot(req.body.snapshot ?? req.body);
     if (req.body.expectedRevision !== undefined && req.body.expectedRevision !== game.state.revision) { res.status(409).json({ error: 'Состояние уже изменилось. Обновите игру перед восстановлением.' }); return; }
-    const state = snapshot.state; state.id = game.state.id; state.mode = game.state.mode; state.revision = game.state.revision + 1;
+    const state = snapshot.state; restoreAnswerClock(state, Date.now(), snapshot.exportedAt); state.id = game.state.id; state.mode = game.state.mode; state.revision = game.state.revision + 1;
     for (const q of [...snapshot.scenario.rounds.flatMap(r => r.questions), ...snapshot.scenario.reserves, ...snapshot.scenario.tieBreakers]) if (q.mediaId) q.mediaId = store.resolveMediaId(game.state.id, q.mediaId);
     state.teams.forEach(t => { if (t.avatarId) t.avatarId = store.resolveMediaId(game.state.id, t.avatarId); });
     state.teams.forEach(team => { const current = game.state.teams.find(t => t.id === team.id)!; team.members = structuredClone(current.members); team.captainId = current.captainId; team.ready = current.ready; });
@@ -312,7 +314,7 @@ export function createShowServer(options: Options = {}) {
   app.get('/api/admin/backups', (req, res) => res.json(store.backups((req as AuthRequest).session.gameId)));
   app.post('/api/admin/restore', (req, res) => {
     const g = getGame(req); const backup = store.restore(g.state.id, String(req.body.id)); if (!backup) { res.status(404).json({ error: 'Резервная копия не найдена.' }); return; }
-    const state=backup.state; state.revision=g.state.revision+1; state.audioReady=false; state.audioStartedAt=null; state.audioEndedAt=null; state.audioCueId=randomUUID(); state.settings.autopilot=false;
+    const state=backup.state; restoreAnswerClock(state, Date.now(), backup.at); state.revision=g.state.revision+1; state.audioReady=false; state.audioStartedAt=null; state.audioEndedAt=null; state.audioCueId=randomUUID(); state.settings.autopilot=false;
     const target=['paused','technical-pause'].includes(state.phase)?state.resumePhase??'question-ready':state.phase;
     state.resumePhase=['playing','buzz-open'].includes(target)?'question-ready':target; state.phase='technical-pause';
     state.deadline=state.resumePhase==='answering'?state.settings.answerSeconds*1000:state.resumePhase==='break'?state.settings.breakSeconds*1000:['countdown','final-countdown'].includes(state.resumePhase)?state.settings.countdownSeconds*1000:null;
