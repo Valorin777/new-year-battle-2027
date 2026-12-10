@@ -119,7 +119,7 @@ function AnswerScene({ view, seconds }: { view: GameView; seconds: number | null
 function AnswerOrder({ view }: { view: GameView }) {
   const results = view.answerStatus?.results;
   if (!results?.length) return null;
-  return <div className="tv-auto-results" aria-label="Кто ответил первым">{results.map(result => <div key={result.teamId} className={result.correct ? 'is-correct' : 'is-incorrect'}><span>{result.correct ? `${result.rank}-е место` : 'Не угадали'}</span><strong>{view.teams.find(team => team.id === result.teamId)?.name}</strong><small>{(result.elapsedMs / 1000).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} с · {result.correct ? `+${result.points}` : '0'} баллов</small></div>)}</div>;
+  return <div className="tv-auto-results" aria-label="Кто ответил первым">{results.map(result => <div key={result.teamId} className={result.correct ? 'is-correct' : 'is-incorrect'}><span>{result.correct ? `${result.rank}-е место` : 'Не угадали'}</span><strong>{view.teams.find(team => team.id === result.teamId)?.name}</strong><small>{(result.elapsedMs / 1000).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} с · {result.correct ? '+' : ''}{points(result.points)}</small></div>)}</div>;
 }
 function RevealScene({ view }: { view: GameView }) {
   const answer = view.question?.answer || 'Ответ появится на экране.';
