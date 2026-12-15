@@ -629,7 +629,7 @@ export function searchAnswers(query: string, kind?: AnswerOption['kind'], limit 
   return [5, 4, 3, 2, 1, 0].flatMap(bucket => buckets[bucket]).slice(0, cap);
 }
 
-function questionKind(question: Pick<Question, 'kind'>): AnswerOption['kind'] {
+export function questionKind(question: Pick<Question, 'kind'>): AnswerOption['kind'] {
   if (question.kind === 'game') return 'game';
   return ['song', 'speed', 'instrumental'].includes(question.kind) ? 'song' : 'film';
 }

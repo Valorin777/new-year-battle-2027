@@ -195,3 +195,78 @@ describe('visual questions, recovery and protocol', () => {
     expect(code(() => step(state, pack, { type: 'setSettings', settings: { answerMode: 'host' } }))).toBe('ANSWER_MODE_LOCKED');
   });
 });
+
+it('shows a complete one-stage quote on TV and phone for twenty seconds',()=>{
+  const phrase='Здесь видна вся фраза с первого слова до последнего.';
+  const pack=fixture({kind:'quote',phrase,mediaId:null,durations:[20]});
+  let state=step(prepared(pack),pack,{type:'play'},host,1000);
+  for(const actor of [tv,captain()]) expect(viewFor(state,pack,actor,health).question?.words.join(' ')).toBe(phrase);
+  expect(state.deadline).toBe(21000);
+  state=step(state,pack,{type:'tick'},host,20999);
+  expect(state.phase).toBe('buzz-open');
+  expect(step(state,pack,{type:'tick'},host,21000).phase).toBe('reveal');
+});
+
+describe('captains control the next clue',()=>{
+  function paced(overrides:Partial<Question>={}) {
+    const pack=fixture(overrides);
+    pack.settings.teamPaced=true;
+    return pack;
+  }
+  function decide(state:GameState,pack:Scenario,id:string,decision:'pass'|'more',now=5100) {
+    return step(state,pack,{type:'submitAnswer',questionId:currentQuestion(state,pack)!.id,hintIndex:state.answerHintIndex,decision},captain(id),now);
+  }
+  it('holds a vote indefinitely, rejects repeats and preserves equal points regardless of typing speed',()=>{
+    const pack=paced();
+    let state=step(opened(pack),pack,{type:'audioEnded'},tv,4000);
+    state=decide(state,pack,'polar','more');
+    expect(code(()=>decide(state,pack,'polar','more'))).toBe('ALREADY_ANSWERED');
+    state=answer(state,pack,'citrus','Harry Potter',6000);
+    state=step(state,pack,{type:'tick'},host,999000);
+    expect(state.phase).toBe('buzz-open');expect(state.deadline).toBeNull();
+    state=answer(state,pack,'midnight','Harry Potter',999100);
+    expect(state.hintIndex).toBe(1);
+    state=opened(pack,state,1000000);
+    state=decide(state,pack,'polar','pass',1001000);
+    expect(state.resolved).toBe(true); expect(state.phase).toBe('playing');
+    expect(state.teams.map(t=>t.score)).toEqual([0,5,5]);
+    expect(state.teams[0].wrongAnswers).toBe(0);
+    expect(validateSnapshot({schemaVersion:1,scenario:pack,state}).state.resolved).toBe(true);
+  });
+  it('waits for the third vote, keeps a pass across hints, and rejects a request on the last hint',()=>{
+    const pack=paced();
+    let state=opened(pack);
+    for(const id of ['polar','midnight'])state=decide(state,pack,id,'more',1500);
+    expect(state.hintIndex).toBe(0);
+    state=decide(state,pack,'citrus','more',1600);
+    expect(state.hintIndex).toBe(1);
+    state=opened(pack,state,6000);
+    state=decide(state,pack,'polar','pass',6200);
+    state=answer(state,pack,'midnight','ошибка',6300);
+    state=decide(state,pack,'citrus','more',6400);
+    state=opened(pack,state,10000);
+    expect(state.hintIndex).toBe(2);
+    expect(code(()=>answer(state,pack,'polar','Harry Potter',10100))).toBe('SKIPPED');
+    expect(code(()=>decide(state,pack,'midnight','more',10100))).toBe('LAST_HINT');
+    state=decide(state,pack,'midnight','pass',10200);
+    state=decide(state,pack,'citrus','pass',10300);
+    expect(state.resolved).toBe(true);
+    expect(state.teams.map(t=>t.score)).toEqual([0,0,0]);
+    expect(state.teams.map(t=>t.wrongAnswers)).toEqual([0,0,1]);
+  });
+  it('keeps the complete phrase and shows context only after everyone decides',()=>{
+    const pack=paced({kind:'quote',mediaId:null,durations:[1,2],phrase:'Вся фраза целиком',joker:'Подсказка'});
+    let state=step(prepared(pack),pack,{type:'play'});
+    const view=()=>viewFor(state,pack,captain(),health);
+    expect(view().question?.words.join(' ')).toBe('Вся фраза целиком');
+    expect(view().question?.quoteContext).toBeUndefined();
+    state=decide(state,pack,'midnight','more');
+    state=decide(state,pack,'citrus','pass');
+    state=step(state,pack,{type:'tick'},host,90000);
+    expect(state.deadline).toBeNull();
+    state=decide(state,pack,'polar','more',90100);
+    state=step(state,pack,{type:'play'},host,94000);
+    expect(view().question?.quoteContext).toBe('Подсказка');
+    expect(view().answerStatus?.passedTeamIds).toEqual(['citrus']);
+  });
+});

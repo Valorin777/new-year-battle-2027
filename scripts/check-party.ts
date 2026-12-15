@@ -1,0 +1,87 @@
+import { chromium } from 'playwright';
+import { mkdtempSync,readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { createShowServer } from '../server/index';
+import { partyQuiz } from '../shared/quiz';
+import { recycle } from '../server/recycle';
+
+const dir=mkdtempSync(resolve('.verification/party-'));
+const scenario=partyQuiz(JSON.parse(readFileSync('.local/private-scenario.json','utf8')));
+const show=createShowServer({dataDir:dir,scenario,quiet:true});
+const browser=await chromium.launch();
+try {
+  const db=new DatabaseSync('.local/live-server/show.sqlite',{readOnly:true});
+  for(const row of db.prepare('select record,path from media').all()) show.store.putMedia(JSON.parse(String(row.record)),String(row.path));
+  db.close();
+  const {url}=await show.start(0,'127.0.0.1');
+  const staff=async (role:'tv'|'host')=>{
+    const page=await browser.newPage();
+    const session=show.store.session({id:randomUUID(),role,name:role},'live');
+    await page.goto(url+'/#/'+role+'?token='+session.token);
+    return page;
+  };
+  const host=await staff('host'),tv=await staff('tv');
+  await tv.locator('.tv-audio-gate .primary').click({timeout:8000});
+  const qr=await tv.locator('.tv-lobby-code canvas').getAttribute('aria-label');
+  const join=qr!.slice(qr!.indexOf('http'));
+  assert.equal(new URLSearchParams(join.split('?')[1]).get('code'),show.credentials.join);
+  const phones=await Promise.all([320,375,390].map(async(width,i)=>{
+    const p=await browser.newPage({viewport:{width,height:640},hasTouch:true,isMobile:true});
+    await p.goto(url+new URL(join).hash);
+    await p.locator('[name=player-name]').fill('Игрок '+i);
+    await p.locator('[aria-label="Выбор команды"] button').nth(i).tap();
+    await p.getByText('Войти в команду',{exact:true}).tap();
+    await p.locator('.show-play-team').waitFor({timeout:8000});
+    return p;
+  }));
+  await host.locator('.simple-main-button').click({timeout:8000});
+
+  const state=()=>show.games.get('live')!.state;
+  await phones[0].locator('.answer-decisions .primary:enabled').waitFor({timeout:45000});
+  console.log('opened',state().phase);
+  const overlaps = await tv.evaluate(()=>{
+    const ruler=document.querySelector('.tv-hint-ruler')!.getBoundingClientRect();
+    const teams=[...document.querySelectorAll('.show-score-team')].map(e=>e.getBoundingClientRect());
+    return teams.some((t,i)=>t.top<ruler.bottom || teams.some((other,j)=>i!==j && t.left<other.right-1 && t.right>other.left+1));
+  });
+  assert.equal(overlaps,false);
+  const [a,b,c]=phones;
+  const [artist,title]=scenario.rounds[0].questions[0].answer.split(' — ');
+  const more='.quiz-more:enabled', pass='.quiz-pass:enabled', answer='.answer-decisions .primary:enabled';
+  await a.locator(answer).tap();
+  await a.locator('[name=answer-search]').fill(title);
+  await b.locator(more).tap();
+  await c.locator(more).tap();
+  await tv.waitForTimeout(15000);
+  assert.equal(state().hintIndex,0);
+  assert.equal(state().deadline,null);
+  assert.equal(await a.locator('[name=answer-search]').inputValue(),title);
+  await a.getByRole('option').filter({hasText:artist}).first().tap();
+  await a.locator('.answer-submit').tap();
+  await b.locator(more).waitFor({timeout:12000});
+  assert.equal(state().hintIndex,1);
+  console.log('Draft and first price retained; two votes plus one answer advanced');
+  await b.locator(pass).tap();
+  await b.reload();
+  await b.getByText('Пропуск · 0 баллов').waitFor({timeout:6000});
+  await c.locator(more).tap();
+  await c.locator(more).waitFor({timeout:12000});
+  assert.equal(state().hintIndex,2);
+  assert.equal(await b.locator(answer).count(),0);
+  await c.close();
+  const row=host.locator('.captain-row').filter({hasText:state().teams[2].name});
+  await row.getByText('Капитан не на связи').waitFor({timeout:15000});
+  await row.getByRole('button',{name:/Не знаю/}).click();
+  await row.getByText('Отмена').click();
+  assert.equal(state().resolved,false);
+  await row.getByRole('button',{name:/Не знаю/}).click();
+  await row.getByText('Пропустить задание').click();
+  console.log('Offline captain skipped from host');
+  await tv.locator('.tv-reveal').waitFor({timeout:6000});
+  assert.equal(state().resolved,true);
+  assert.deepEqual(state().teams.map(t=>t.score),[state().goldenQuestionId==='classics-01'?10:5,0,0]);
+  console.log('Skip survived reload, did not block next vote. Scores',state().teams.map(t=>t.score));
+} finally { await browser.close(); await show.close(); recycle(dir,resolve('.verification')); }

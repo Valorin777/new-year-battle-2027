@@ -25,7 +25,7 @@ function openAutomaticAnswers(state: GameState, now: number) {
   state.answerHintIndex = state.hintIndex;
 }
 function receiptFor(answer: AnswerSubmission): AnswerReceipt {
-  return { ...(answer.answerId ? { answerId: answer.answerId } : {}), text: answer.text, receivedAt: answer.receivedAt, elapsedMs: answer.elapsedMs, order: answer.order, correct: answer.correct, hintIndex: answer.hintIndex };
+  return { ...(answer.decision ? { decision: answer.decision } : {}), ...(answer.answerId ? { answerId: answer.answerId } : {}), text: answer.text, receivedAt: answer.receivedAt, elapsedMs: answer.elapsedMs, order: answer.order, correct: answer.correct, hintIndex: answer.hintIndex };
 }
 function pauseAutomaticAnswers(state: GameState, now: number) {
   if (automaticAnswers(state) && state.answerOpenedAt != null && state.answerPausedAt == null && !state.resolved) state.answerPausedAt = now;
@@ -173,14 +173,14 @@ function settleAutomaticAnswers(state: GameState, scenario: Scenario, now: numbe
   const results = state.teams.flatMap(team => {
     const attempts = submissions.filter(item => item.teamId === team.id);
     const result = attempts.find(item => item.correct) ?? attempts.at(-1);
-    return result ? [{ ...result, wrongAttempts: award ? attempts.filter(item => !item.correct).length : 0, awarded: award }] : [];
+    return result ? [{ ...result, wrongAttempts: award ? attempts.filter(item => !item.correct && !item.decision).length : 0, awarded: award }] : [];
   }).sort((a, b) => a.order - b.order);
   let correctRank = 0;
   for (const result of results) {
     const team = state.teams.find(item => item.id === result.teamId)!;
     if (result.correct) {
       result.rank = ++correctRank;
-      result.points = !award ? 0 : state.tieBreakerIndex !== null ? (correctRank === 1 ? 1 : 0) : Math.max(1, Math.round(result.basePoints * [1, .75, .5][Math.min(2, correctRank - 1)]!));
+      result.points = !award ? 0 : state.tieBreakerIndex !== null ? (correctRank === 1 ? 1 : 0) : state.settings.teamPaced ? result.basePoints : Math.max(1, Math.round(result.basePoints * [1, .75, .5][Math.min(2, correctRank - 1)]!));
       if (award) {
         team.score += result.points; team.correctAnswers++;
         team.roundScores[roundId] = (team.roundScores[roundId] ?? 0) + result.points;
@@ -191,7 +191,7 @@ function settleAutomaticAnswers(state: GameState, scenario: Scenario, now: numbe
     }
     if (award) {
       team.wrongAnswers = (team.wrongAnswers ?? 0) + result.wrongAttempts;
-      addEvent(state, { type: 'submitAnswer' }, now, result.correct ? `${team.name}: верный ответ, +${result.points}` : `${team.name}: ответ не совпал`, { teamId: team.id, questionId: q.id, roundId, delta: result.points });
+      addEvent(state, { type: 'submitAnswer' }, now, result.correct ? `${team.name}: верный ответ, +${result.points}` : result.decision === 'pass' ? `${team.name}: пропуск` : `${team.name}: ответ не совпал`, { teamId: team.id, questionId: q.id, roundId, delta: result.points });
     }
   }
   state.automaticScores ??= {}; state.automaticScores[q.id] = results;
@@ -295,8 +295,10 @@ function scheduleAutomaticScene(state: GameState, scenario: Scenario, now: numbe
   if (state.phase === 'buzz-open' || state.phase === 'reveal') {
     const q = currentQuestion(state, scenario);
     const audioPlaying = q && !silentQuestion(q) && state.audioStartedAt !== null && state.audioEndedAt == null;
+    // During playback the deadline guards a missing audio acknowledgement only.
+    if (state.phase === 'buzz-open' && automaticAnswers(state) && state.settings.teamPaced && !audioPlaying) return;
     const length = q?.durations[Math.min(state.hintIndex, q.durations.length - 1)] ?? .5;
-    state.deadline = audioPlaying ? state.audioStartedAt! + ((state.resolved ? Math.max(length, 16) : length) + 8) * 1000 : now + (state.phase === 'reveal' ? state.settings.revealSeconds : state.settings.answerSeconds) * 1000;
+    state.deadline = audioPlaying ? state.audioStartedAt! + ((state.resolved ? Math.max(length, 16) : length) + 8) * 1000 : now + (state.phase === 'reveal' ? state.settings.revealSeconds : automaticAnswers(state) && silentQuestion(q) && q?.durations.length === 1 ? length : state.settings.answerSeconds) * 1000;
   } else if (state.phase === 'question-ready') {
     const question = currentQuestion(state, scenario);
     if (silentQuestion(question) || state.audioReady) state.deadline = now + 3000;
@@ -384,7 +386,10 @@ export function applyCommand(input: GameState, command: GameCommand, actor: Acto
     }
     case 'submitAnswer': {
       if (!automaticAnswers(state)) fail('ANSWER_MODE', 'В этом режиме ответ принимает ведущий.');
-      if (actor.role !== 'captain') fail('CAPTAIN_REQUIRED', 'Отправлять ответ может только капитан команды.');
+      const hostPass = isHost(actor) && command.decision === 'pass' && !!command.teamId &&
+        !command.text && !command.answerId && command.hintIndex !== undefined && state.settings.teamPaced;
+      if (actor.role !== 'captain' && !hostPass) fail('CAPTAIN_REQUIRED', 'Отправлять ответ может только капитан команды.');
+      if (hostPass && (!command.cueId || command.cueId !== state.audioCueId)) fail('STALE_CUE', 'Подсказка уже сменилась. Пропуск не применён.');
       if (!q || command.questionId !== q.id) fail('STALE_QUESTION', 'Это ответ на предыдущее задание. Посмотрите новое задание.');
       requirePhase(state, answerWindowPhases);
       if (state.resolved || state.answerOpenedAt == null) fail('ANSWER_CLOSED', 'Ответы ещё не открыты или задание уже завершено.');
@@ -396,23 +401,29 @@ export function applyCommand(input: GameState, command: GameCommand, actor: Acto
       const submissions = state.answerSubmissions ??= [];
       if (submissions.some(item => item.teamId === team.id && item.correct)) fail('ALREADY_CORRECT', 'Ваша команда уже ответила верно. Ждём остальные команды.');
       if (submissions.some(item => item.teamId === team.id && item.hintIndex === hintIndex)) fail('ALREADY_ANSWERED', 'Попытка уже использована. Следующий шанс появится с новой подсказкой.');
+      const decision = command.decision;
+      if (submissions.some(item => item.teamId === team.id && item.decision === 'pass')) fail('SKIPPED', 'Вы пропустили это задание.');
+      if (decision && (!state.settings.teamPaced || command.hintIndex === undefined || command.answerId || command.text || state.phase !== 'buzz-open')) fail('INVALID_DECISION','Дождитесь открытия подсказки.');
+      if (decision === 'more' && hintIndex >= q.durations.length - 1) fail('LAST_HINT','Подсказок больше нет. Ответьте или нажмите «Не знаю».');
       const option = command.answerId ? findAnswerOption(command.answerId) : undefined;
       if (command.answerId && !option) fail('ANSWER_NOT_FOUND', 'Такого варианта нет в списке. Выберите другой или напишите ответ.');
-      const answerText = option ? [option.title, option.artist].filter(Boolean).join(' — ') : command.text?.trim();
+      const answerText = decision === 'pass' ? 'Не знаю' : decision === 'more' ? 'Нужно продолжение' : option ? [option.title, option.artist].filter(Boolean).join(' — ') : command.text?.trim();
       if (!answerText || answerText.length > 500) fail('INVALID_ANSWER', 'Выберите вариант или напишите ответ длиной до 500 символов.');
       const receivedAt = Math.max(now, submissions.at(-1)?.receivedAt ?? state.answerOpenedAt);
-      submissions.push({ questionId: q.id, teamId: team.id, ...(option ? { answerId: option.id } : {}), text: answerText, receivedAt,
+      submissions.push({ questionId: q.id, teamId: team.id, ...(decision ? { decision } : {}), ...(option ? { answerId: option.id } : {}), text: answerText, receivedAt,
         elapsedMs: Math.max(0, receivedAt - state.answerOpenedAt), order: submissions.length + 1, hintIndex,
-        correct: answerMatches(q, option ? { answerId: option.id } : { text: answerText }), points: 0,
+        correct: !decision && answerMatches(q, option ? { answerId: option.id } : { text: answerText }), points: 0,
         basePoints: calculatePoints({ ...state, hintIndex }, scenario, team.id), doubled: team.doubleArmed });
       eventExtra.teamId = team.id; text = `Команда «${team.name}» отправила ответ`;
       const eligible = state.answerEligibleTeamIds;
-      const allCorrect = eligible.every(id => submissions.some(item => item.teamId === id && item.correct));
-      const allAttempted = eligible.every(id => submissions.some(item => item.teamId === id && (item.correct || item.hintIndex === hintIndex)));
-      if (allCorrect || allAttempted && hintIndex >= Math.min(4, q.durations.length - 1)) {
+      if (decision) text = hostPass ? `Ведущий отметил «Не знаю» за команду «${team.name}»` : `${team.name} — ${answerText}`;
+      const finished = (item: AnswerSubmission) => item.correct || item.decision === 'pass';
+      const allFinished = eligible.every(id => submissions.some(item => item.teamId === id && finished(item)));
+      const allAttempted = eligible.every(id => submissions.some(item => item.teamId === id && (item.correct || item.decision === 'pass' || item.hintIndex === hintIndex)));
+      if (allFinished || allAttempted && hintIndex >= Math.min(4, q.durations.length - 1)) {
         beginReveal(state, scenario, now); text = 'Все команды закончили отвечать. Показываем результат';
       } else if (allAttempted && state.hintIndex === hintIndex) {
-        nextHint(state, scenario); text = 'Все команды попробовали ответить. Готовим более длинную подсказку';
+        nextHint(state, scenario); text = 'Все команды попробовали ответить. Готовим следующую подсказку';
       }
       break;
     }
@@ -588,7 +599,8 @@ export function viewFor(state: GameState, scenario: Scenario, actor: Actor, heal
   const duration = q?.durations[Math.min(state.hintIndex, q.durations.length - 1)] ?? .5;
   const question = showQuestion && q ? {
     id: q.id, kind: q.kind, label: q.label, revealAnimation: q.revealAnimation, ...(q.image ? { image: q.image } : {}),
-    words: q.kind === 'quote' && !q.mediaId ? wordsFor(q).slice(0, hiddenAnswerPhases.includes(state.phase) ? undefined : state.audioStartedAt === null ? state.hintIndex : Math.min(wordsFor(q).length, state.hintIndex === 4 ? wordsFor(q).length : state.hintIndex + 1)) : [],
+    ...(automaticAnswers(state) && q.kind === 'quote' && !q.mediaId && (state.settings.teamPaced ? state.hintIndex > 0 : q.durations.length === 1) && state.phase === 'buzz-open' ? { quoteContext: q.joker } : {}),
+    words: q.kind === 'quote' && !q.mediaId ? wordsFor(q).slice(0, hiddenAnswerPhases.includes(state.phase) || automaticAnswers(state) && state.settings.teamPaced && state.answerOpenedAt != null ? undefined : state.audioStartedAt === null ? state.hintIndex : Math.min(wordsFor(q).length, state.hintIndex === q.durations.length - 1 ? wordsFor(q).length : state.hintIndex + 1)) : [],
     duration, durations:[...q.durations], points: calculatePoints(state, scenario), mediaReady: silentQuestion(q) || state.mode === 'rehearsal' || q.mediaId !== null,
     ...(hiddenAnswerPhases.includes(state.phase) ? { answer: q.answer } : {}),
     ...((actor.role === 'tv' || isHost(actor)) && state.audioCueId && !(q.image && !q.mediaId) ? { cue: {
@@ -613,8 +625,12 @@ export function viewFor(state: GameState, scenario: Scenario, actor: Actor, heal
       ? state.teams.filter(team => team.captainId && (state.tieBreakerIndex === null || state.tiedTeamIds.includes(team.id))).map(team => team.id)
       : state.answerEligibleTeamIds ?? [];
     view.answerStatus = {
+      ...(state.settings.teamPaced ? {
+        waitingForHint: submissions.filter(item => item.decision === 'more' && item.hintIndex === hintIndex).map(item=>item.teamId),
+        passedTeamIds: submissions.filter(item => item.decision === 'pass').map(item=>item.teamId),
+      } : {}),
       questionId: q.id, hintIndex, open: !state.resolved && state.answerOpenedAt != null && answerWindowPhases.includes(state.phase),
-      eligibleTeamIds: [...eligible], submittedTeamIds: eligible.filter(id => submissions.some(item => item.teamId === id && (item.correct || item.hintIndex === hintIndex))),
+      eligibleTeamIds: [...eligible], submittedTeamIds: eligible.filter(id => submissions.some(item => item.teamId === id && (item.correct || item.decision === 'pass' || item.hintIndex === hintIndex))),
       ...(own ? { ownAnswer: receiptFor(own), ownAttemptHistory: ownAttempts.map(receiptFor) } : {}),
       ...(state.resolved ? { results: (state.automaticScores?.[q.id] ?? []).map(item => ({ ...receiptFor(item), teamId: item.teamId, points: item.points, ...(item.rank ? { rank: item.rank } : {}) })) } : {}),
     };

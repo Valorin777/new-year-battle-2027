@@ -22,6 +22,7 @@ export interface ShowSettings {
   autopilot: boolean; lowGraphics: boolean; motion: number; abilities: boolean; golden: boolean;
   musicVolume: number; effectsVolume: number; ambienceVolume: number; transitionsVolume: number;
   finaleVolume: number; durationMinutes: number; holidayActions: string[]; hotkeys: Record<string, string>;
+  teamPaced?: boolean;
   answerMode?: 'automatic' | 'host';
 }
 export interface Scenario {
@@ -42,7 +43,9 @@ export interface AuditEvent {
   roundId?: string; questionId?: string; reaction?: string;
 }
 export interface Achievement { id: string; title: string; description: string; teamId: string }
+export type TeamDecision = 'more' | 'pass';
 export interface AnswerReceipt {
+  decision?: TeamDecision;
   answerId?: string; text: string; receivedAt: number; elapsedMs: number; order: number;
   correct: boolean; hintIndex: number;
 }
@@ -54,6 +57,7 @@ export interface AnswerSubmission extends AnswerResult {
   questionId: string; basePoints: number; doubled?: boolean; wrongAttempts?: number; awarded?: boolean;
 }
 export interface AnswerStatus {
+  waitingForHint?: string[]; passedTeamIds?: string[];
   questionId: string; hintIndex: number; open: boolean; eligibleTeamIds: string[]; submittedTeamIds: string[];
   ownAnswer?: AnswerReceipt; ownAttemptHistory?: AnswerReceipt[]; results?: AnswerResult[];
 }
@@ -77,7 +81,7 @@ export interface AudioCue {
   playbackRate: number; volume: number; testFrequency?: number; answerReveal?: boolean;
 }
 export interface PublicQuestion {
-  id: string; kind: QuestionKind; label: string; words: string[]; duration: number;
+  id: string; kind: QuestionKind; label: string; words: string[]; quoteContext?: string; duration: number;
   points: number; answer?: string; mediaReady: boolean; cue?: AudioCue;
   durations?: number[];
   revealAnimation?: 'ribbon' | 'burst' | 'flip';
@@ -103,6 +107,7 @@ export interface GameView extends Omit<GameState, 'questionScores' | 'goldenQues
 }
 export type CommandType = 'start' | 'next' | 'skipIntro' | 'ready' | 'play' | 'audioClaim' | 'audioReady' | 'audioEnded' | 'buzz' | 'answer' | 'submitAnswer' | 'hint' | 'reveal' | 'pause' | 'resume' | 'skip' | 'replay' | 'undo' | 'adjustScore' | 'ability' | 'setTeam' | 'assignCaptain' | 'special' | 'scene' | 'autopilot' | 'reset' | 'finale' | 'reaction' | 'setSettings' | 'tick';
 export interface GameCommand {
+  decision?: TeamDecision;
   type: CommandType; cueId?: string; teamId?: string; correct?: boolean; delta?: number; ability?: Ability;
   name?: string; color?: string; emblem?: string; avatarId?: string; memberId?: string;
   ready?: boolean; phase?: Phase; enabled?: boolean; reaction?: string; settings?: Partial<ShowSettings>;

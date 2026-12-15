@@ -4,6 +4,7 @@ const short = z.string().trim().min(1).max(100);
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/).refine(value => !['__proto__', 'prototype', 'constructor', 'toString', 'hasOwnProperty'].includes(value), 'Недопустимый идентификатор');
 const seconds = z.number().finite().min(0).max(24 * 3600);
 export const settingsSchema = z.object({
+  teamPaced: z.boolean().optional(),
   answerMode: z.enum(['automatic', 'host']).optional(),
   answerSeconds: z.number().finite().min(1).max(900), countdownSeconds: z.number().finite().min(1).max(30), breakSeconds: z.number().finite().min(1).max(900), revealSeconds: z.number().finite().min(1).max(60),
   autopilot: z.boolean(), lowGraphics: z.boolean(), motion: z.number().min(0).max(1), abilities: z.boolean(), golden: z.boolean(),
@@ -22,12 +23,13 @@ export const scenarioSchema = z.object({ schemaVersion: z.literal(1), title: sho
 });
 export const commandSchema = z.object({ id: z.string().min(8).max(100), expectedRevision: z.number().int().nonnegative().optional(), command: z.object({
   type: z.enum(['start', 'next', 'skipIntro', 'ready', 'play', 'audioClaim', 'audioReady', 'audioEnded', 'buzz', 'answer', 'submitAnswer', 'hint', 'reveal', 'pause', 'resume', 'skip', 'replay', 'undo', 'adjustScore', 'ability', 'setTeam', 'assignCaptain', 'special', 'scene', 'autopilot', 'reset', 'finale', 'reaction', 'setSettings', 'tick']),
-  questionId: identifier.optional(), answerId: identifier.optional(), hintIndex: z.number().int().min(0).max(4).optional(), text: z.string().trim().min(1).max(500).optional(),
+  decision: z.enum(['more','pass']).optional(), questionId: identifier.optional(), answerId: identifier.optional(), hintIndex: z.number().int().min(0).max(4).optional(), text: z.string().trim().min(1).max(500).optional(),
   cueId: z.string().max(300).optional(), teamId: identifier.optional(), correct: z.boolean().optional(), delta: z.number().int().min(-1000).max(1000).optional(), ability: z.enum(['double', 'second', 'joker']).optional(), name: z.string().trim().min(1).max(40).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), emblem: z.string().max(30).optional(), avatarId: identifier.optional(), memberId: short.optional(), ready: z.boolean().optional(), phase: z.enum(['intro', 'lobby', 'rules', 'countdown', 'round-intro', 'question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal', 'question-results', 'round-results', 'break', 'final-countdown', 'nominations', 'podium-third', 'podium-second', 'winner', 'results', 'paused', 'technical-pause']).optional(), enabled: z.boolean().optional(), reaction: z.enum(['applause', 'clap', 'signal', 'fire', 'wow', 'heart']).optional(), settings: settingsSchema.partial().optional(),
 }).strict() }).strict().superRefine((packet, ctx) => {
   if (packet.command.type === 'submitAnswer') {
     if (!packet.command.questionId) ctx.addIssue({ code: 'custom', message: 'Укажите задание для ответа.' });
-    if (!packet.command.answerId && !packet.command.text) ctx.addIssue({ code: 'custom', message: 'Выберите вариант или напишите ответ.' });
+    if (packet.command.decision && (packet.command.hintIndex === undefined || packet.command.answerId || packet.command.text)) ctx.addIssue({code:'custom',message:'Укажите только решение и номер подсказки.'});
+    if (!packet.command.decision && !packet.command.answerId && !packet.command.text) ctx.addIssue({ code: 'custom', message: 'Выберите вариант или напишите ответ.' });
   }
 });
 export const loginSchema = z.object({ role: z.enum(['admin', 'host', 'tv']), password: z.string().min(1).max(200), name: z.string().trim().min(1).max(40).default('Ведущий'), mode: z.enum(['live', 'rehearsal']).default('live') }).strict();
@@ -47,6 +49,7 @@ const teamSchema = z.object({
 }).strict();
 const eventSchema = z.object({ id: short, at: instant, type: short, text: z.string().max(1000), teamId: teamIdSchema.optional(), delta: score.optional(), roundId: identifier.optional(), questionId: identifier.optional(), reaction: z.string().max(20).optional() }).strict();
 const answerSubmissionSchema = z.object({
+  decision: z.enum(['more','pass']).optional(),
   questionId: identifier, teamId: teamIdSchema, answerId: identifier.optional(), text: z.string().min(1).max(500),
   receivedAt: instant, elapsedMs: instant, order: z.number().int().min(1).max(15), correct: z.boolean(), points: z.number().int().min(0).max(80),
   rank: z.number().int().min(1).max(3).optional(), hintIndex: z.number().int().min(0).max(4), basePoints: z.number().int().min(1).max(80), doubled: z.boolean().optional(), wrongAttempts: z.number().int().min(0).max(5).optional(), awarded: z.boolean().optional(),
@@ -68,10 +71,10 @@ export const gameStateSchema = z.object({
   const seenAttempts = new Set<string>(); const correctTeams = new Set<string>();
   for (const [index, attempt] of (state.answerSubmissions ?? []).entries()) {
     const key = `${attempt.teamId}:${attempt.hintIndex}`;
-    if (attempt.order !== index + 1 || seenAttempts.has(key) || correctTeams.has(attempt.teamId) || state.answerEligibleTeamIds && !state.answerEligibleTeamIds.includes(attempt.teamId) || attempt.hintIndex > (state.answerHintIndex ?? state.hintIndex)) {
+    if (attempt.decision && (attempt.correct || attempt.answerId || attempt.points) || attempt.order !== index + 1 || seenAttempts.has(key) || correctTeams.has(attempt.teamId) || state.answerEligibleTeamIds && !state.answerEligibleTeamIds.includes(attempt.teamId) || attempt.hintIndex > (state.answerHintIndex ?? state.hintIndex)) {
       ctx.addIssue({ code: 'custom', message: 'В снимке нарушена последовательность попыток ответа.' }); break;
     }
-    seenAttempts.add(key); if (attempt.correct) correctTeams.add(attempt.teamId);
+    seenAttempts.add(key); if (attempt.correct || attempt.decision === 'pass') correctTeams.add(attempt.teamId);
   }
   for (const [questionId, awards] of Object.entries(state.automaticScores ?? {})) {
     if (new Set(awards.map(item => item.teamId)).size !== awards.length || awards.some(item => item.questionId !== questionId || !item.correct && item.points !== 0 || item.points > item.basePoints)) {

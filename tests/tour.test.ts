@@ -1,9 +1,10 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { rehearsalScenario } from '../engine/rehearsal-content';
 import type { GameView, Scenario, ShowClient } from '../shared/model';
 import { createTourScenario, TourController } from '../app/lib/tour-client';
 
-function fixture(configure?: (scenario: Scenario) => void) {
+function fixture(configure?: (scenario: Scenario) => void, full = false) {
   const scenario = structuredClone(rehearsalScenario);
   for (const q of scenario.rounds.flatMap(r => r.questions)) {
     q.durations = [3, 5, 8, 12, 18];
@@ -26,7 +27,7 @@ function fixture(configure?: (scenario: Scenario) => void) {
     disconnect: vi.fn(),
   };
   let now = 1000;
-  const controller = new TourController(scenario, source, { now: () => now, autoClock: false });
+  const controller = new TourController(scenario, source, { now: () => now, autoClock: false, full });
   return { scenario, source, sourceCommand, sourceRequest, controller, now: () => now, advance: (ms = 200) => { now += ms; controller.tick(now); } };
 }
 
@@ -178,4 +179,32 @@ describe('isolated automatic show tour', () => {
       controller.disconnect(); expect(vi.getTimerCount()).toBe(0); expect(f.source.disconnect).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
+});
+
+it.each(existsSync('.local/private-scenario.json') ? [false,true] : [false])('runs every enabled task through scoring and ceremony (private=%s)', async (usePrivate) => {
+  const f = fixture(scenario => {
+    if (usePrivate) Object.assign(scenario, JSON.parse(readFileSync('.local/private-scenario.json','utf8')));
+    scenario.settings.answerMode = 'automatic';
+  }, true);
+  const expected = f.scenario.rounds.flatMap(r=>r.questions.filter(q=>q.enabled).map(q=>q.id));
+  const scored = new Set<string>();
+  try {
+    f.controller.start();
+    for (let i=0;i<30000;i++) {
+      await acknowledgeAudio(f);
+      const view = f.controller.getView();
+      if (view.phase === 'question-results' && view.question) {
+        const results = f.controller.getCaptainClient('polar').getView()?.answerStatus?.results;
+        const skipped = view.settings.teamPaced && view.question.id === 'classics-03';
+        expect(results?.filter(r=>r.correct).length, view.question.id).toBe(skipped ? 2 : 3);
+        if (skipped) expect(results?.find(r=>r.teamId==='citrus')).toMatchObject({decision:'pass',points:0});
+        scored.add(view.question.id);
+      }
+      if (view.phase === 'results') break;
+      f.advance();
+    }
+    expect([...scored]).toEqual(expected);
+    expect(f.controller.getView().phase).toBe('results');
+    expect(f.sourceCommand).not.toHaveBeenCalled();
+  } finally { f.controller.disconnect(); }
 });

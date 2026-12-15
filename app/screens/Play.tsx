@@ -158,10 +158,10 @@ export default function Play({ client, view, actor }: Props) {
     {!online && <div className="show-play-alert" role="status">Потеряна связь. Кнопка заблокирована до переподключения.</div>}
     {setup ? <section className="show-play-ready">
       <span className="show-label">До первого раунда</span><h1>{team.ready ? 'Вы в игре!' : 'Собираем команду.'}</h1>
-      <p>{captain ? automatic ? 'Слушайте подсказку на телевизоре. Нажмите «Ответить», начните вводить название и выберите нужную песню или фильм.' : 'Держите этот телефон под рукой. Во время игры кнопкой отвечает только капитан.' : 'Помогайте команде узнавать мелодии и фильмы. Ответ выбирает капитан на своём телефоне.'}</p>
+      <p>{captain ? automatic ? 'Нажмите «Ответить», введите часть названия и выберите вариант. Нажмите «Отправить ответ». Если варианта нет в списке, отправьте свой текст.' : 'Держите этот телефон под рукой. Во время игры кнопкой отвечает только капитан.' : 'Помогайте команде узнавать мелодии и фильмы. Ответ выбирает капитан на своём телефоне.'}</p>
       <div className="show-play-roster">{team.members.map(member => <span key={member.id}>{member.name}{member.role === 'captain' ? ' · капитан' : ''}</span>)}</div>
       <div className="show-play-auto-ready" role="status">{team.ready ? '✓ Всё готово. Ждём начала игры.' : 'Подключаем команду…'}</div>
-      <p className="show-note">{automatic ? 'Ответы проверяются автоматически. На каждой новой подсказке — новая попытка. Чем раньше угадаете, тем больше баллов.' : 'Перед каждым раундом на телевизоре появятся три коротких правила. Разбираться во время задания не придётся.'}</p>
+      <p className="show-note">{view.settings.teamPaced ? 'Нужна подсказка? Нажмите «Нужно продолжение». «Не знаю» пропускает задание за 0 баллов.' : automatic ? 'Ответы проверяются автоматически. На каждой новой подсказке — новая попытка. Чем раньше угадаете, тем больше баллов.' : 'Перед каждым раундом на телевизоре появятся три коротких правила. Разбираться во время задания не придётся.'}</p>
     </section> : <>
       <div className="show-play-round"><span>{view.round?.title ?? 'Финальная церемония'}</span><span>{view.question ? `${view.questionIndex + 1} / ${view.round?.questionCount ?? '—'}` : ''}</span></div>
       {automaticQuestion ? <Suspense fallback={<p role="status">Готовим поиск ответов…</p>}><AnswerComposer key={`${view.question!.id}:${team.id}`} client={client} view={view} teamId={team.id} online={online}/></Suspense> : <>

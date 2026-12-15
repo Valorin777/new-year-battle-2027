@@ -1,3 +1,4 @@
+import { partyQuiz } from '../../shared/quiz';
 import { applyCommand, createGame, currentQuestion, viewFor } from '../../engine';
 import type { Actor, CommandResult, ConnectionState, GameCommand, GameState, GameView, Scenario, ShowClient } from '../../shared/model';
 
@@ -7,13 +8,14 @@ const sampleNames: Record<string, string> = { polar: 'Лена', citrus: 'Саш
 const captain = (teamId: string): Actor => ({ id: 'tour-' + teamId, role: 'captain', teamId, name: sampleNames[teamId] || 'Капитан' });
 const winners = ['polar', 'midnight', 'citrus', 'midnight', 'polar'];
 
-/** A separate, short programme. Real recordings and question settings are retained. */
-export function createTourScenario(source: Scenario, roundId?: string): Scenario {
-  const scenario = structuredClone(source);
+/** An isolated full programme or sampler. Real recordings and question settings are retained. */
+export function createTourScenario(source: Scenario, roundId?: string, full = false): Scenario {
+  const scenario = source.settings.answerMode === 'automatic' && source.rounds.some(r => r.id === 'classics' && r.questions.some(q => q.id === 'classics-01'))
+    ? partyQuiz(source) : structuredClone(source);
   if (roundId) scenario.rounds = scenario.rounds.filter(round => round.id === roundId);
   scenario.rounds = scenario.rounds.map(round => ({
     ...round, introSeconds: 2,
-    questions: round.questions.filter(question => question.enabled).slice(0, 1),
+    questions: round.questions.filter(question => question.enabled).slice(0, full ? undefined : 1),
   })).filter(round => round.questions.length > 0);
   if (!scenario.rounds.length) throw new Error('В сценарии пока нет заданий для просмотра.');
   scenario.reserves = []; scenario.tieBreakers = [];
@@ -31,6 +33,8 @@ export class TourController {
   private timer: ReturnType<typeof setInterval> | null = null;
   private connection: ConnectionState = { status: 'online', error: null };
   private closed = false;
+  private manualTeam: string | null = null;
+  setManualTeam(id: string | null) { this.manualTeam = id; }
   private started = false;
   private phaseKey = '';
   private phaseSince: number;
@@ -38,9 +42,9 @@ export class TourController {
   private error: string | null = null;
   private readonly now: () => number;
 
-  constructor(sourceScenario: Scenario, private source: ShowClient, options: { now?: () => number; autoClock?: boolean; roundId?: string } = {}) {
+  constructor(sourceScenario: Scenario, private source: ShowClient, options: { now?: () => number; autoClock?: boolean; roundId?: string; full?: boolean } = {}) {
     this.now = options.now || Date.now;
-    this.scenario = createTourScenario(sourceScenario, options.roundId);
+    this.scenario = createTourScenario(sourceScenario, options.roundId, options.full);
     this.state = this.fresh(); this.phaseSince = this.now(); this.markPhase(this.phaseSince);
     if (options.autoClock !== false) this.timer = setInterval(() => this.tick(), 120);
   }
@@ -150,14 +154,25 @@ export class TourController {
     if (!question) return;
     if (state.settings.answerMode === 'automatic') {
       if (state.phase !== 'buzz-open' || state.resolved || state.audioEndedAt == null) return;
+      // Let the audience see the phrase grow before the virtual teams guess.
+      if (!state.settings.teamPaced && question.kind === 'quote' && !question.mediaId && state.hintIndex < Math.min(2, question.durations.length - 1)) return;
       const start = Math.max(state.audioEndedAt, this.phaseSince);
-      const first = winners[state.roundIndex % winners.length];
+      if (question.id === 'words-05' && question.kind === 'quote' && question.durations.length === 1 && now < start + 12000) return;
+      const first = winners[(state.roundIndex + state.questionIndex) % winners.length];
       const order = [first, ...state.teams.map(team => team.id).filter(id => id !== first)];
       for (let index = 0; index < order.length; index++) {
-        const teamId = order[index]; const status = this.project(captain(teamId)).answerStatus;
-        if (!status?.open || status.ownAnswer?.correct || status.ownAnswer?.hintIndex === status.hintIndex || now < start + 1400 + index * 1100) continue;
-        const wrong = state.roundIndex === 1 && status.hintIndex === 0;
-        this.dispatch({ type: 'submitAnswer', questionId: question.id, hintIndex: status.hintIndex, text: wrong ? 'Совсем другая история' : question.answer }, captain(teamId), now);
+        const teamId = order[index];
+        if (teamId === this.manualTeam) continue;
+        const status = this.project(captain(teamId)).answerStatus;
+        if (!status?.open || status.ownAnswer?.decision === 'pass' || status.ownAnswer?.correct || status.ownAnswer?.hintIndex === status.hintIndex || now < start + 1400 + index * 1100) continue;
+        const more = state.settings.teamPaced && (
+          (question.id === 'classics-01' && teamId === 'midnight' && state.hintIndex < 3) ||
+          (question.id === 'words-05' && state.hintIndex === 0) ||
+          (question.mediaId && state.questionIndex % 3 === 1 && state.hintIndex === 0 && teamId !== first)
+        );
+        const pass = state.settings.teamPaced && question.id === 'classics-03' && teamId === 'citrus';
+        const wrong = state.roundIndex === 1 && state.questionIndex === 0 && status.hintIndex === 0;
+        this.dispatch({ type: 'submitAnswer', questionId: question.id, hintIndex: status.hintIndex, ...(pass ? { decision: 'pass' } : more ? { decision: 'more' } : { text: wrong ? 'Совсем другая история' : question.answer }) }, captain(teamId), now);
         break;
       }
       return;
@@ -169,7 +184,7 @@ export class TourController {
         this.dispatch({ type: 'hint' }, director, now); return;
       }
       const wrongFirst = state.roundIndex === 1 && !this.wrongQuestions.has(question.id);
-      const teamId = wrongFirst ? 'citrus' : winners[state.roundIndex % winners.length];
+      const teamId = wrongFirst ? 'citrus' : winners[(state.roundIndex + state.questionIndex) % winners.length];
       const target = state.teams.find(team => team.id === teamId && !state.blockedTeamIds.includes(team.id)) || state.teams.find(team => !state.blockedTeamIds.includes(team.id));
       if (target) this.dispatch({ type: 'buzz', teamId: target.id, cueId: state.audioCueId || undefined }, captain(target.id), now);
     } else if (state.phase === 'answering' && now >= this.phaseSince + 1600) {

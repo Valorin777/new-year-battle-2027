@@ -4554,3 +4554,23 @@
   flex: 1;
   min-width: 0;
 }
+
+.quiz-tools {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.quiz-tools .simple-link-button {display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:620px){
+  .simple-host-header {align-items:stretch;flex-direction:column}
+  .simple-host-header .simple-link-button {font-size:13px;justify-content:center;flex:1 1 140px}
+}
+.captain-controls{display:grid;gap:8px;color:#073f37}
+.captain-controls:empty{display:none}
+.captain-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #c1c6a9;border-radius:10px;background:#fff8e4}
+.captain-row[data-offline=true]{border-color:#a94324;background:#ffead6}
+.captain-row>div:first-child{min-width:0;flex:1 1 125px}
+.captain-row strong,.captain-row small{display:block;overflow-wrap:anywhere;line-height:1.45}
+.captain-row strong{font-size:15px}
+.captain-row small{font-size:13px;font-weight:400}
+.captain-row button{font:inherit;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid;border-radius:8px;background:transparent;color:#793419;cursor:pointer;overflow-wrap:anywhere}
+.captain-row button:disabled{opacity:.55}
+.captain-confirm{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:8px;font-size:14px;line-height:1.5}
+.captain-confirm span{width:100%;overflow-wrap:anywhere}
+.captain-confirm button:last-child{background:#86351c;color:white}

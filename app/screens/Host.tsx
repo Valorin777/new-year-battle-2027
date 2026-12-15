@@ -1,3 +1,4 @@
+import { phoneLink } from '../lib/join-link';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 const ScenarioBrowser = lazy(() => import("../components/ScenarioBrowser"));
 import type {
@@ -970,6 +971,7 @@ export default function Host({ client, view, actor }: Props) {
             <h2>Команды и ручная корректировка</h2>
             <span>Все изменения попадут в журнал</span>
           </div>
+          <TeamDecisions view={view} busy={controlsDisabled} onAction={action}/>
           <div className="production-table-wrap">
             <table className="production-table">
               <thead>
@@ -1127,6 +1129,51 @@ function keyName(code: string) {
           : code;
 }
 
+function TeamDecisions({view, busy, onAction}: {
+  view: GameView;
+  busy: boolean;
+  onAction: (command: GameCommand) => Promise<void>;
+}) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const status = view.answerStatus;
+  const questionId = view.question?.id;
+  const cueId = view.audioCueId;
+  const open = status?.open && view.phase === "buzz-open" && !view.resolved;
+  const scope = [questionId, cueId, status?.hintIndex, view.phase].join("/");
+  useEffect(() => setConfirm(null), [scope]);
+  if (!view.settings.teamPaced || (!open && !["intro","lobby","question-ready","paused","technical-pause"].includes(view.phase))) return null;
+
+  return <section className="captain-controls" aria-label="Решения команд">
+    {view.teams.map(team => {
+      const captain = team.members.find(m => m.id === team.captainId);
+      const substitutes = team.members.filter(m => m.connected && m.id !== team.captainId);
+      const done = status?.submittedTeamIds.includes(team.id);
+      const canPass = open && !done && status?.eligibleTeamIds.includes(team.id);
+      const disconnected = !!captain && !captain.connected;
+      if (!open && !disconnected) return null;
+      const label = status?.passedTeamIds?.includes(team.id) ? "Пропуск · 0 баллов"
+        : status?.waitingForHint?.includes(team.id) ? "Ждёт продолжения"
+        : done ? "Ответ принят" : disconnected ? "Капитан не на связи"
+        : !captain ? "Нет капитана" : canPass ? "Думает" : "Ждёт следующего задания";
+      const key = scope + "/" + team.id;
+      return <div key={team.id} className="captain-row" data-offline={disconnected && !done} aria-label={team.name}>
+        <div><strong>{team.name}</strong><small>{label}</small></div>
+        {canPass && questionId && cueId && status && (confirm === key ?
+          <div className="captain-confirm">
+            <span>«{team.name}» получит 0 баллов за это задание.</span>
+            <button type="button" disabled={busy} onClick={() => setConfirm(null)}>Отмена</button>
+            <button type="button" disabled={busy} onClick={() => {
+              setConfirm(null);
+              void onAction({type:"submitAnswer", decision:"pass", teamId:team.id, questionId, hintIndex:status.hintIndex, cueId});
+            }}>Пропустить задание</button>
+          </div> :
+          <button type="button" disabled={busy} aria-label={`Не знаю за команду «${team.name}»`} onClick={()=>setConfirm(key)}>Не знаю</button>)}
+        {disconnected && substitutes.map(m=><button type="button" key={m.id} disabled={busy} onClick={()=>void onAction({type:"assignCaptain",teamId:team.id,memberId:m.id})}>Назначить капитаном · {m.name}</button>)}
+      </div>;
+    })}
+  </section>;
+}
+
 function SimpleHost({
   client,
   view,
@@ -1202,18 +1249,18 @@ function SimpleHost({
         : !view.settings.autopilot
           ? "Продолжить автоматически"
           : "Пауза";
-  const join = new URL(view.health.serverUrl || location.href.split("#")[0]);
-  const joinParams = new URLSearchParams({ server: client.getServerUrl() });
-  if (view.health.joinCode) joinParams.set("code", view.health.joinCode);
-  join.hash = `/join?${joinParams}`;
+  const join = phoneLink(view.health, client.getServerUrl());
   return (
     <main className="simple-host" aria-labelledby="simple-host-title">
       <header className="simple-host-header">
         <div>
           <span className="simple-eyebrow">Ёлки, это баттл!</span>
           <h1 id="simple-host-title">Ведём праздник</h1>
+          <nav className="quiz-tools" aria-label="Репетиция и задания">
           <a className="simple-link-button" href="#/tour">Посмотреть автопрогон</a>
+          <a className="simple-link-button" href="#/tour?short=1">Коротко · по одному заданию</a>
           <button className="simple-link-button" onClick={() => setShowQuestions(value => !value)}>{showQuestions ? "Скрыть задания" : "Все задания и звук"}</button>
+          </nav>
         </div>
         <button className="simple-link-button" onClick={onAdvanced}>
           Дополнительно
@@ -1288,8 +1335,9 @@ function SimpleHost({
                 </span>
               )}
           </div>
-          {automatic && <p className="simple-auto-mode">Ответы проверяются автоматически. На телефонах — поиск песни или фильма. После ошибки откроется более длинная подсказка.</p>}
-          {automatic && view.answerStatus?.open && <div className="simple-answer-receipts" aria-label="Полученные ответы">{view.teams.map(item => <span key={item.id}><b>{item.name}</b>{view.answerStatus?.submittedTeamIds.includes(item.id) ? "Ответ получен ✓" : "Ищет ответ…"}</span>)}</div>}
+          {automatic && <p className="simple-auto-mode">{view.settings.teamPaced ? "Без таймера. Ждём, пока каждая команда ответит, запросит продолжение или пропустит задание." : "Ответы и баллы проверяются автоматически."}</p>}
+          <TeamDecisions view={view} busy={busy} onAction={onAction}/>
+          {automatic && !view.settings.teamPaced && view.answerStatus?.open && <div className="simple-answer-receipts" aria-label="Полученные ответы">{view.teams.map(item => <span key={item.id}><b>{item.name}</b>{view.answerStatus?.passedTeamIds?.includes(item.id) ? "Пропуск · 0" : view.answerStatus?.waitingForHint?.includes(item.id) ? "Ждёт продолжения" : view.answerStatus?.submittedTeamIds.includes(item.id) ? "Ответ получен ✓" : "Ищет ответ…"}</span>)}</div>}
           {question && (
             <details className="simple-private-answer"><summary>Показать ответ для ведущего</summary>
               <span>Ответ для ведущего</span>

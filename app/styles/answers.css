@@ -16,9 +16,9 @@
 .answer-search-field input{width:100%;min-width:0;height:54px;padding:13px 0;border:0;outline:0;background:transparent;color:#073f37;font-size:16px;line-height:1.4;border-radius:0;box-shadow:none}
 .answer-search-field input:focus-visible{outline:0}
 .answer-search-field input::placeholder{color:#60776c;opacity:1;font-size:14px}
-.answer-category-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.answer-category-tabs>button{border:1px solid #a6b69b;background:transparent;border-radius:24px;padding:9px 13px;min-height:44px;font-size:12px;line-height:1.4;cursor:pointer}
-.answer-category-tabs>button[aria-pressed=true]{background:#073f37;color:#fff7df;border-color:#073f37}
+
+
+
 .answer-search-results{list-style:none;padding:0;margin:0;max-height:min(34svh,290px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #a6b69b;border-radius:10px;background:#fff7df;scrollbar-color:#6e8375 transparent;scrollbar-width:thin}
 .answer-search-results>li{margin:0;padding:0;min-width:0}
 .answer-search-results>li+li{border-top:1px solid #073f3724}
@@ -80,8 +80,31 @@
 .answer-after-note{font-size:12px;line-height:1.8;color:#4f6b60;margin:19px 0 0}
 .answer-workbench :focus-visible{outline:3px solid #a6442d;outline-offset:3px}
 @keyframes answer-stamp{from{transform:scale(.75) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
-@media(hover:hover) and (pointer:fine){.answer-search-results button:hover:not(:disabled){background:#f3b74225}.answer-category-tabs>button:hover:not([aria-pressed=true]){background:#fff7df}.answer-close:hover{background:#fff7df}}
-@media(max-width:359px){.answer-category-tabs{gap:4px}.answer-category-tabs>button{padding:9px 10px;font-size:11px}.answer-search-results button{gap:8px;padding:11px 9px}.answer-search-field{padding:0 10px}.answer-search-field input::placeholder{font-size:12px}.answer-receipt-meta strong{font-size:21px}}
+@media(hover:hover) and (pointer:fine){.answer-search-results button:hover:not(:disabled){background:#f3b74225}.answer-close:hover{background:#fff7df}}
+@media(max-width:359px){.answer-search-results button{gap:8px;padding:11px 9px}.answer-search-field{padding:0 10px}.answer-search-field input::placeholder{font-size:12px}.answer-receipt-meta strong{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.answer-receipt-stamp{animation:none}.answer-team-progress i{transition:none}}
 
-.answer-catalog-note{font-size:12px;line-height:1.55;color:#4f6b60;margin:10px 0}
+.answer-search-field{scroll-margin-top:48px}
+.answer-form .answer-submit{min-height:52px;white-space:normal;line-height:1.35}
+@media(max-width:600px){
+  .answer-workbench.is-expanded .answer-prompt{display:none}
+  .answer-form{margin:0;padding:0;border:0}
+  .answer-form:focus-within .answer-search-results{max-height:min(28dvh,210px)}
+  .answer-form:has(input:focus) .answer-submit-area{position:static}
+}
+.answer-figure{display:block;width:100%;height:clamp(112px,22svh,200px);object-fit:contain;margin:0 auto 12px}
+.answer-quote{margin:0 0 16px;padding:12px 14px;border-left:3px solid #073f37;background:#fff7df;font-size:18px;line-height:1.45;overflow-wrap:anywhere}
+
+.answer-form .answer-timer{min-height:34px;margin:0;padding:4px 0;border:0}
+.answer-form .answer-timer+div{margin-bottom:8px}
+.answer-figure[src$="f-954608a76a08.png"]{clip-path:inset(0 0 15% 0)}
+.answer-quote~.answer-timer{margin:8px 0;padding:7px 0;font-size:14px;color:#073f37;font-weight:550}
+.answer-timer strong{white-space:nowrap}
+.answer-decisions{display:grid;gap:12px;margin:18px 0 0}
+.answer-decisions button{display:grid;place-items:center;gap:4px;width:100%;min-height:60px;padding:12px;border:1.5px solid #073f37;border-radius:12px;font-size:17px;font-weight:600;line-height:1.3;cursor:pointer}
+.answer-decisions button:disabled{opacity:.52;cursor:default}
+.answer-decisions .show-button.primary{background:#073f37;color:#fff7df}
+.answer-decisions small{font-size:13px;font-weight:400}
+.answer-decisions .quiz-more{background:#fff7df}
+.answer-decisions .quiz-pass{background:transparent;color:#8a3525;border-color:#ad8067}
+.answer-context{padding:10px 12px;background:#fff7df;border-radius:8px;font-size:15px;line-height:1.4}

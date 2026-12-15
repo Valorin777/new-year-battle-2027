@@ -18,6 +18,10 @@ const phaseNames: Record<string, string> = {
 function LoadedTour({ controller }: { controller: TourController }) {
   const view = useSyncExternalStore(controller.subscribe, controller.getView);
   const [teamId, setTeamId] = useState('polar');
+  const [manual, setManual] = useState(false);
+  const questions = controller.scenario.rounds.flatMap(round => round.questions);
+  const number = questions.findIndex(question => question.id === view.question?.id) + 1;
+  const localDemo = new URLSearchParams(location.hash.split('?')[1]).has('demo');
   const [tab, setTab] = useState<'tv' | 'phone'>('tv');
   const [activationRequest, setActivationRequest] = useState(0);
   const tvPanel = useRef<HTMLDivElement>(null);
@@ -28,6 +32,10 @@ function LoadedTour({ controller }: { controller: TourController }) {
     if ((event.target as Element).closest('.tv-audio-gate .show-button.primary')) setActivationRequest(value => value + 1);
   };
   const keepPhoneInTour = (event: MouseEvent) => {
+    if (!manual && (event.target as Element).closest('.answer-launch-area button:enabled, .answer-decisions button:enabled')) {
+      controller.setManualTeam(teamId);
+      setManual(true);
+    }
     if (!(event.target as Element).closest('a[href="#/results"]')) return;
     event.preventDefault(); document.querySelector('.tour-finished')?.scrollIntoView({ block: 'center' });
   };
@@ -44,15 +52,20 @@ function LoadedTour({ controller }: { controller: TourController }) {
     return () => observer.disconnect();
   }, [activationRequest, controller]);
   return <main className="tour-page">
-    <header className="tour-header"><Brand compact/><a href="#/host">Вернуться к управлению</a></header>
-    <section className="tour-heading"><div><p className="tour-kicker">Автопрогон</p><h1>Вот как это будет.</h1><p>По одному заданию из каждого раунда. Виртуальные капитаны отправят ответы за вас — остаётся смотреть и слушать.</p></div><div className="tour-controls"><button className="show-button dark" disabled={!controller.hasStarted() || complete} onClick={() => paused ? controller.resume() : controller.pause()}>{paused ? 'Продолжить' : 'Пауза'}</button><button className="show-button" onClick={() => controller.restart()}>Сначала</button></div></section>
-    <div className="tour-progress" role="status"><span>{phaseNames[view.phase] || 'Смотрим шоу'}</span><strong>{complete ? 'Все раунды позади' : `Раунд ${view.round?.number || 1} из ${view.round?.total || controller.scenario.rounds.length}`}</strong></div>
-    <div className="tour-tabs" role="tablist" aria-label="Экран просмотра"><button role="tab" aria-selected={tab === 'tv'} onClick={() => setTab('tv')}>Телевизор</button><button role="tab" aria-selected={tab === 'phone'} onClick={() => setTab('phone')}>Телефон</button></div>
+    <header className="tour-header"><Brand compact/>{!localDemo && <a href="#/host">Вернуться к управлению</a>}</header>
+    <section className="tour-heading"><div><p className="tour-kicker">Автопрогон</p><h1>Репетиция шоу</h1><p>Заданий — {questions.length}. Включите звук один раз. Капитаны играют сами, пока вы не возьмёте одну команду под своё управление.</p></div><div className="tour-controls"><button className="show-button dark" disabled={!controller.hasStarted() || complete} onClick={() => paused ? controller.resume() : controller.pause()}>{paused ? 'Продолжить' : 'Пауза'}</button><button className="show-button" onClick={() => controller.restart()}>Сначала</button></div></section>
+    <div className="tour-progress" role="status"><span>{phaseNames[view.phase] || 'Смотрим шоу'}</span><strong>{complete ? 'Все задания пройдены' : `${number ? 'Задание ' + number + ' из ' + questions.length + ' · ' : ''}Раунд ${view.round?.number || 1} из ${view.round?.total || controller.scenario.rounds.length}`}</strong></div>
+    <div className="tour-tabs" role="tablist" aria-label="Экран просмотра"><button role="tab" aria-selected={tab === 'tv'} onClick={() => setTab('tv')}>Телевизор</button><button role="tab" disabled={!controller.hasStarted()} aria-selected={tab === 'phone'} onClick={() => setTab('phone')}>Телефон</button></div>
     <div className={`tour-screens is-${tab}`}>
-      <section className="tour-television" aria-label="Так выглядит телевизор"><h2>Большой экран</h2><div ref={tvPanel} className="tour-tv" onClickCapture={startFromGate}><TV client={tvClient} view={view} actor={tvClient.getActor()}/></div><p className="tour-screen-note">В начале нажмите «Включить звук». Все дальнейшие переходы произойдут автоматически.</p></section>
-      <section className="tour-telephone" aria-label="Так выглядит телефон капитана"><div className="tour-phone-heading"><h2>Телефон капитана</h2><label><span>Чья команда</span><select value={teamId} onChange={event => setTeamId(event.target.value)}>{view.teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label></div><div className="tour-phone" onClickCapture={keepPhoneInTour}><Play client={phoneClient} view={phoneView} actor={phoneClient.getActor()}/></div></section>
+      <section className="tour-television" aria-label="Так выглядит телевизор"><h2>Большой экран</h2><div ref={tvPanel} className="tour-tv" onClickCapture={startFromGate}><TV client={tvClient} view={view} actor={tvClient.getActor()}/></div><p className="tour-screen-note">Держите вкладку открытой. Чтобы попробовать ответить, откройте «Телефон» и нажмите «Отвечать самому».</p></section>
+      <section className="tour-telephone" aria-label="Так выглядит телефон капитана"><div className="tour-phone-heading"><h2>Телефон капитана</h2><label><span>Чья команда</span><select value={teamId} disabled={manual} onChange={event => setTeamId(event.target.value)}>{view.teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
+        {view.settings.answerMode === 'automatic' && !complete && <button className="show-button dark" aria-pressed={manual} onClick={() => {
+          controller.setManualTeam(manual ? null : teamId);
+          setManual(!manual);
+        }}>{manual ? 'Вернуть автоответы' : 'Отвечать самому'}</button>}
+      </div><div className="tour-phone" onClickCapture={keepPhoneInTour}><Play client={phoneClient} view={phoneView} actor={phoneClient.getActor()}/></div></section>
     </div>
-    {complete && <section className="tour-finished"><h2>Теперь можно звать своих.</h2><p>Так гости увидят подсказки, ответы, счёт и финал. В настоящей игре капитаны выбирают ответы на телефонах, а сайт проверяет их и начисляет баллы.</p><a className="show-button primary" href="#/host">К настоящему шоу</a></section>}
+    {complete && <section className="tour-finished"><h2>Теперь можно звать своих.</h2><p>Так гости увидят подсказки, ответы, счёт и финал. В настоящей игре капитаны выбирают ответы на телефонах, а сайт проверяет их и начисляет баллы.</p>{!localDemo && <a className="show-button primary" href="#/host">К настоящему шоу</a>}</section>}
     {controller.getError() && <p className="show-error" role="alert">{controller.getError()} Нажмите «Сначала», чтобы повторить просмотр.</p>}
     <footer className="tour-footer">Участники и ответы в этом просмотре — примеры. Настоящая игра сохраняется отдельно.</footer>
   </main>;
@@ -69,7 +82,7 @@ export default function Tour({ client }: { client: ShowClient }) {
     void client.request<Scenario>('/api/tour/scenario', { signal: abort.signal }).then(scenario => {
       if (disposed || abort.signal.aborted) return;
       const roundId = new URLSearchParams(location.hash.split('?')[1] || '').get('round') || undefined;
-      current = new TourController(scenario, client, { roundId }); setController(current);
+      current = new TourController(scenario, client, { roundId, full: new URLSearchParams(location.hash.split('?')[1]).get('short') !== '1' }); setController(current);
     }).catch(reason => {
       if (disposed) return;
       if (!abort.signal.aborted) setError(reason instanceof Error ? reason.message : 'Не удалось открыть просмотр.');

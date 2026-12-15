@@ -78,7 +78,9 @@ export default function App() {
     const start = async () => {
       await loadLiveConfig(); if (canceled) return;
       sessionStorage.removeItem('nyb2027.active-mode');
-      const initial = getRoute(); const token = initial.params.get('token');
+      const initial = getRoute();
+      const demo = initial.path === '/tour' && initial.params.get('demo') === '1' && !initial.params.has('server') && location.port === '4277';
+      const token = initial.params.get('token') || (demo ? sessionStorage.getItem('quiz.demo') : null);
       const local = localPage(initial); if (local) { location.replace(local); return; }
       if (token) {
         try {
@@ -89,6 +91,7 @@ export default function App() {
           const session = await response.json() as Omit<AuthSession, 'token'>;
           if (canceled) return;
           await activate({ ...session, token, serverUrl }, initial.params.get('preview') === '1', initial.path === '/tour');
+          if (demo) sessionStorage.setItem('quiz.demo', token);
           const clean = new URLSearchParams(initial.params); clean.delete('token');
           history.replaceState(null, '', `${location.pathname}${location.search}#${initial.path}${clean.size ? '?' + clean : ''}`);
           return;

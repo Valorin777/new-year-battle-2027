@@ -8,7 +8,7 @@ import { validateSnapshot } from '../shared/schema';
 
 class MemoryDatabase implements CloudRepository {
   clock=100000;game:CloudGame; sessions=new Map<string,CloudSession>();presences=new Map<string,CloudPresence>();medias:CloudMedia[]=[];commands=new Map<string,unknown>();
-  constructor(){const pack=structuredClone(rehearsalScenario);pack.settings.autopilot=false;pack.rounds[0].questions[0].answer='CLOUD_PRIVATE_ANSWER';const state=createGame(pack,'live','live');this.game={id:'live',revision:0,state,scenario:pack,undo:[],history:[],backups:[],tv_client:null,tv_actor:null,tv_seen_at:null};}
+  constructor(){const pack=structuredClone(rehearsalScenario);pack.settings.autopilot=false;pack.settings.golden=false;pack.rounds[0].questions[0].answer='CLOUD_PRIVATE_ANSWER';const state=createGame(pack,'live','live');this.game={id:'live',revision:0,state,scenario:pack,undo:[],history:[],backups:[],tv_client:null,tv_actor:null,tv_seen_at:null};}
   loads={thin:0,full:0};async load(details=false){this.loads[details?'full':'thin']++;return{...structuredClone(this.game),...(!details?{undo:[],history:[],backups:[]}:{}),detailsLoaded:details};} async session(hash:string){return structuredClone(this.sessions.get(hash)??null);} async putSession(s:CloudSession){this.sessions.set(s.token_hash,structuredClone(s));}
   async touch(client_id:string,actor:Actor,preview:boolean){this.presences.set(client_id,{client_id,actor_id:actor.id,role:actor.role,preview,seen_at:this.clock});if(this.game.tv_client===client_id&&this.game.tv_actor===actor.id&&(this.game.tv_seen_at??0)>this.clock-8000)this.game.tv_seen_at=this.clock;}
   async disconnect(clientId:string,actorId:string){if(this.presences.get(clientId)?.actor_id===actorId)this.presences.delete(clientId);}
@@ -235,4 +235,29 @@ describe('cloud HTTP game protocol',()=>{
   it('uses 304 after heartbeat and invalidates ETag when presence changes',async()=>{const f=await fixture();const first=await f.response('/api/view');const etag=first.headers.get('ETag')!;expect(etag).toBeTruthy();f.db.clock+=500;expect((await f.response('/api/view',f.tokens.admin,undefined,'test-host-main',{'If-None-Match':etag})).status).toBe(304);await f.api('/api/view',f.tokens.host,undefined,'test-other-host');expect((await f.response('/api/view',f.tokens.admin,undefined,'test-host-main',{'If-None-Match':etag})).status).toBe(200);});
   it('restores snapshots safely without importing authority and revokes captain access immediately',async()=>{const f=await fixture();const captain=await f.join('polar');await f.command({type:'adjustScore',teamId:'polar',delta:27});const snapshot=(await f.api('/api/admin/snapshot')).data;snapshot.state.id='forged';snapshot.state.teams[0].captainId='forged-captain';snapshot.state.teams[0].members=[];await f.command({type:'adjustScore',teamId:'polar',delta:2});expect((await f.api('/api/admin/snapshot',f.tokens.admin,{snapshot})).data.phase).toBe('technical-pause');expect(f.db.game.state.teams[0].score).toBe(27);expect(f.db.game.state.teams[0].captainId).toBe(captain.actor.id);expect(f.db.game.state.settings.autopilot).toBe(false);expect(f.db.game.backups).toHaveLength(1);await f.api('/api/admin/revoke',f.tokens.admin,{memberId:captain.actor.id});expect((await f.api('/api/view',captain.token)).status).toBe(401);});
   it('does not activate unapproved music providers and serves private storage only to permitted roles',async()=>{const f=await fixture();const c=await f.join('polar');const record={id:'test-media',name:'Original audio',mime:'audio/mpeg',kind:'audio',bytes:3,duration:30,peaks:[],valid:true,createdAt:1000}as const;await f.db.putMedia({game_id:'live',id:record.id,record:{...record,peaks:[]},source:{provider:'deezer',trackId:42}});expect((await f.api('/api/media/test-media',f.tokens.tv)).data.code).toBe('REQUIRES_APPROVED_PROVIDER');expect((await f.api('/api/media/test-media',c.token)).status).toBe(403);await f.db.putMedia({game_id:'live',id:record.id,record:{...record,peaks:[]},source:{storagePath:'live/test-media'}});const served=await f.response('/api/media/test-media',f.tokens.tv);expect(served.status).toBe(200);expect(new Uint8Array(await served.arrayBuffer())).toEqual(new Uint8Array([1,2,3]));});
+});
+
+it('allows staff to pass only a pending team and protects a competing phone answer and the next cue',async()=>{
+  const f=await automaticFixture();
+  f.db.game.state.settings.teamPaced=true;
+  const packet:GameCommand={type:'submitAnswer',decision:'pass',teamId:'polar',questionId:f.question.id,hintIndex:0,cueId:f.db.game.state.audioCueId!};
+  const phone=f.captains[0].token;
+  expect((await f.command({...packet,decision:'more'})).data.ok).toBe(false);
+  expect((await f.command({...packet,decision:undefined,text:'CLOUD_PRIVATE_ANSWER'})).data.ok).toBe(false);
+  expect((await f.command({...packet,cueId:'old-cue'})).data.ok).toBe(false);
+  expect((await f.command(packet,f.captains[1].token)).data.ok).toBe(false);
+  const answer:GameCommand={type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'};
+  const race=await Promise.all([f.command(answer,phone,'phone-polar'),f.command(packet)]);
+  expect(race.filter(r=>r.data.ok)).toHaveLength(1);
+  const current=f.db.game.state.answerSubmissions!;
+  expect(current).toHaveLength(1);
+  const id=crypto.randomUUID();
+  const skip={...packet,teamId:'citrus'};
+  expect((await f.command(skip,f.tokens.admin,'host-skip',id)).data.ok).toBe(true);
+  expect((await f.command(skip,f.tokens.admin,'host-skip',id)).data.duplicate).toBe(true);
+  expect((await f.command(answer,f.captains[1].token)).data.ok).toBe(false);
+  expect((await f.command({...packet,teamId:'midnight'})).data.ok).toBe(true);
+  expect(f.db.game.state.resolved).toBe(true);
+  expect(f.db.game.state.teams[1].score).toBe(0);
+  expect(f.db.game.state.teams[1].wrongAnswers).toBe(0);
 });
