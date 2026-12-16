@@ -65,6 +65,7 @@ export class Store {
   audit(gameId: string) {
     return (this.db.prepare('SELECT actorId,eventId,result,at FROM commands WHERE gameId=? ORDER BY at DESC LIMIT 2000').all(gameId) as { actorId: string; eventId: string; result: string; at: number }[]).map(row => ({ actorId: row.actorId, eventId: row.eventId, at: row.at, ...JSON.parse(row.result) }));
   }
+  clearUndo(gameId: string) { this.db.prepare('DELETE FROM undo WHERE gameId=?').run(gameId); }
   pushUndo(state: GameState, commandType?: string) {
     this.db.prepare('INSERT INTO undo(gameId,state,at) VALUES(?,?,?)').run(state.id, JSON.stringify({ state, commandType }), Date.now());
     this.db.prepare('DELETE FROM undo WHERE gameId=? AND id NOT IN (SELECT id FROM undo WHERE gameId=? ORDER BY id DESC LIMIT 100)').run(state.id, state.id);

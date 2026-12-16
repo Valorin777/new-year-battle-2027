@@ -553,7 +553,7 @@ export function applyCommand(input: GameState, command: GameCommand, actor: Acto
     case 'reset': {
       const fresh = createGame(scenario, state.mode, state.id); fresh.revision = state.revision + 1;
       fresh.settings.autopilot = true;
-      fresh.teams.forEach((team, index) => { const old = state.teams[index]!; team.members = old.members; team.captainId = old.captainId; team.name = old.name; team.color = old.color; team.emblem = old.emblem; });
+      fresh.teams.forEach((team, index) => { const old = state.teams[index]!; if (!command.clearPlayers) { team.members = old.members; team.captainId = old.captainId; } team.name = old.name; team.color = old.color; team.emblem = old.emblem; });
       addEvent(fresh, command, now, 'Игровые результаты сброшены администратором'); return fresh;
     }
     case 'undo': return fail('UNDO_RUNTIME', 'Отмена выполняется сервером по сохранённому предыдущему состоянию.');

@@ -82,6 +82,10 @@ export class CloudShowClient implements ShowClient {
         const headers = this.headers(); if (this.etag) headers.set('If-None-Match', this.etag);
         const response = await fetch(apiUrl(this.session.serverUrl, '/api/view'), { headers, signal: controller.signal, cache: 'no-store' });
         if (response.status === 304) { this.connection = { status: 'online', error: null }; this.notify(); return; }
+        if (response.status === 401 && this.actor.teamId) {
+          this.connection = { status: 'offline', revoked: true, error: 'Выберите команду заново.' };
+          this.notify(); return;
+        }
         if (!response.ok) throw new Error(response.status === 401 ? 'Ссылка входа больше не действует. Откройте свежую ссылку организатора.' : 'Сервер временно недоступен. Переподключаемся…');
         const view = await response.json() as GameView;
         this.accept(view);

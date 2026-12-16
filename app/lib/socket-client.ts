@@ -29,7 +29,7 @@ export class SocketShowClient implements ShowClient {
     this.socket.on('connect', () => { this.connection = { status: 'online', error: null }; this.notify(); });
     this.socket.on('disconnect', () => { this.connection = { status: 'offline', error: 'Связь потеряна. Переподключаемся…' }; this.notify(); });
     this.socket.on('connect_error', (error: Error) => { this.connection = { status: 'offline', error: error.message === 'AUTH_REQUIRED' ? 'Сессия недействительна. Войдите заново.' : 'Сервер недоступен. Проверьте Wi-Fi и адрес подключения.' }; this.notify(); });
-    this.socket.on('revoked', () => { this.connection = { status: 'offline', error: 'Доступ к этой сессии отозван ведущим.' }; this.socket.disconnect(); this.notify(); });
+    this.socket.on('revoked', () => { this.connection = { status: 'offline', revoked: true, error: 'Доступ к этой сессии отозван ведущим.' }; this.socket.disconnect(); this.notify(); });
   }
   private notify() { for (const listener of this.listeners) listener(); }
   getView = () => this.view;

@@ -13,7 +13,7 @@ export interface CloudGame {
   backups: { id: string; at: number; state: GameState; scenario: Scenario }[]; tv_client: string | null; tv_actor: string | null; tv_seen_at: number | null;
   detailsLoaded?: boolean;
 }
-export interface CommitOptions { actorId: string; eventId?: string; result?: unknown; tokenHash?: string; newSession?: CloudSession; revokeActor?: string; clearTV?: boolean; clearTVClient?: string }
+export interface CommitOptions { actorId: string; eventId?: string; result?: unknown; tokenHash?: string; newSession?: CloudSession; revokeActor?: string; clearPlayers?: boolean; clearTV?: boolean; clearTVClient?: string }
 export interface CloudRepository {
   load(details?: boolean): Promise<CloudGame>;
   session(hash: string): Promise<CloudSession | null>;
@@ -42,7 +42,8 @@ export async function tokenHash(token: string): Promise<string> { return [...new
 function newToken() { return [...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join(''); }
 function failure(code: string, message: string, status = 400): never { throw Object.assign(new Error(message), { code, status }); }
 function actorFor(session: CloudSession, game: CloudGame): Actor {
-  const a={...session.actor}; if(a.teamId)a.role=game.state.teams.find(t=>t.id===a.teamId)?.captainId===a.id?'captain':'spectator'; return a;
+  const a={...session.actor}; if(a.teamId && !game.state.teams.some(t=>t.id===a.teamId && t.members.some(m=>m.id===a.id))) failure('AUTH_REQUIRED','Войдите в команду заново.',401);
+  if(a.teamId)a.role=game.state.teams.find(t=>t.id===a.teamId)?.captainId===a.id?'captain':'spectator'; return a;
 }
 function addBackup(g: CloudGame, at: number) { const item={id:randomId(),at,state:structuredClone(g.state),scenario:structuredClone(g.scenario)};g.backups=[...g.backups.slice(-49),item];return{id:item.id,at}; }
 function archive(g: CloudGame) {
@@ -226,7 +227,7 @@ export function createCloudHandler(db: CloudRepository, options: CloudOptions) {
             else if(previous.phase==='answering')previous.deadline=now()+previous.settings.answerSeconds*1000;
             previous.events=[...previous.events.slice(-159),{id:randomId(),at:now(),type:'undo',text:'Ведущий отменил последнее действие.'}];g.state=previous;
           }else{if(command.type==='reset')addBackup(g,now());g.state=applyCommand(before,command,actor,g.scenario,now());if(command.type==='reset')g.undo=[];else if(undoable.has(command.type)&&g.state.revision!==revision)g.undo=[...g.undo.slice(-99),{state:before,commandType:command.type}];}
-          const r=await commit(g,revision,session,{eventId:packet.id,clearTV:command.type==='reset',result:{ok:true,actor:{id:actor.id,role:actor.role,name:actor.name},command,event:g.state.events.at(-1)}});if(r.ok)return json({ok:true,...(r.duplicate?{duplicate:true}:{}),view:view()});
+          const r=await commit(g,revision,session,{eventId:packet.id,clearTV:command.type==='reset',clearPlayers:command.type==='reset'&&command.clearPlayers,result:{ok:true,actor:{id:actor.id,role:actor.role,name:actor.name},command,event:g.state.events.at(-1)}});if(r.ok)return json({ok:true,...(r.duplicate?{duplicate:true}:{}),view:view()});
         }
         return json({ok:false,code:'CONFLICT',error:'Игра обновляется на другом устройстве. Повторите действие.',view:view()});
       }

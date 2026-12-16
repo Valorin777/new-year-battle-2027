@@ -189,12 +189,20 @@ export function createShowServer(options: Options = {}) {
           game.state = previous;
         } else {
           game.state = applyCommand(game.state, packet.command, actor, game.scenario, Date.now());
+          if (packet.command.type === 'reset') {
+            store.backup(before, beforeScenario);
+            store.clearUndo(session.gameId);
+            if (packet.command.clearPlayers) for (const team of before.teams) for (const member of team.members) store.revoke(member.id);
+          }
           if (undoable.has(packet.command.type) && game.state.revision !== before.revision) store.pushUndo(before, packet.command.type);
         }
         game.scenario.settings = structuredClone(game.state.settings);
         persist(session.gameId); store.recordCommand(session.gameId, actor.id, packet.id, { ok: true, actor: { id: actor.id, role: actor.role, name: actor.name }, command: packet.command, event: game.state.events.at(-1) });
         if (game.state.phase === 'results' && game.state.startedAt) store.archive(game.state, game.scenario);
       });
+      if (packet.command.type === 'reset' && packet.command.clearPlayers) {
+        for (const s of socketsFor(session.gameId)) if (s.data.session.actor.teamId) { s.emit('revoked'); s.disconnect(); }
+      }
       broadcast(session.gameId); return { ok: true, view: getView(session) };
     } catch (error) { game.state = before; game.scenario = beforeScenario; return { ...captureError(error), view: getView(session) }; }
   }

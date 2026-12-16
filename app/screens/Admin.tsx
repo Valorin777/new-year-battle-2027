@@ -1,3 +1,4 @@
+import ResetGame from "../components/ResetGame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Actor,
@@ -2948,22 +2949,9 @@ export default function Admin({ client, view, actor }: Props) {
               <section className="production-panel production-danger-zone full">
                 <div>
                   <h2>Начать новую игру</h2>
-                  <p>
-                    Счёт и текущий ход будут сброшены. Сценарий и записи
-                    останутся. Сначала сделайте резервную копию.
-                  </p>
+                  <p>Очки, ответы и составы команд будут очищены.</p>
                 </div>
-                <button
-                  className="production-button danger"
-                  onClick={() => {
-                    if (
-                      confirm("Сбросить текущую игру и баллы всех трёх команд?")
-                    )
-                      void command({ type: "reset" });
-                  }}
-                >
-                  Сбросить игру
-                </button>
+                <ResetGame client={client} />
               </section>
             </div>
           )}
@@ -3752,6 +3740,7 @@ function SimpleSetup({
           )}
         </footer>
       </section>
+      <ResetGame client={client} />
     </main>
   );
 }

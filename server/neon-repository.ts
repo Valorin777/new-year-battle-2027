@@ -63,7 +63,14 @@ export function createPostgresRepository(query: PostgresQuery, objects: PrivateO
     rate: (id, limit, window) => rpc<boolean>('select public.nyb_rate($1,$2::integer,$3::integer) as result', [id, limit, window]),
     async commit(revision: number, game: CloudGame, command: CommitOptions) {
       const parameters = ['live', revision, JSON.stringify(game.state), JSON.stringify(game.scenario), game.detailsLoaded ? JSON.stringify(game.undo) : null, game.detailsLoaded ? JSON.stringify(game.history) : null, game.detailsLoaded ? JSON.stringify(game.backups) : null, command.actorId, command.eventId ?? null, command.result === undefined ? null : JSON.stringify(command.result), command.tokenHash ?? null, command.newSession ? JSON.stringify(command.newSession) : null, command.revokeActor ?? null, command.clearTV ?? false, command.clearTVClient ?? null];
-      const result = await rpc<CommitResult>('select public.nyb_commit($1::text,$2::bigint,$3::jsonb,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8::text,$9::text,$10::jsonb,$11::text,$12::jsonb,$13::text,$14::boolean,$15::text) as result', parameters);
+      const commitSQL = 'select public.nyb_commit($1::text,$2::bigint,$3::jsonb,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8::text,$9::text,$10::jsonb,$11::text,$12::jsonb,$13::text,$14::boolean,$15::text) as result';
+      // Revoke only player sessions in the same statement as a successful first reset.
+      const result = await rpc<CommitResult>(command.clearPlayers ? `
+        with saved as materialized (${commitSQL}), revoked as (
+          update public.nyb_sessions set revoked=true from saved
+          where game_id=$1 and actor->>'teamId' is not null and not revoked
+            and saved.result->>'ok'='true' and saved.result->>'duplicate' is distinct from 'true'
+        ) select result from saved` : commitSQL, parameters);
       if (result.ok && !result.duplicate && game.state.revision !== revision && options.broadcast) {
         try { await options.broadcast({ revision: game.state.revision }); } catch { /* Polling remains authoritative if notification delivery fails. */ }
       }

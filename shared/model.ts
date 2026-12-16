@@ -110,7 +110,7 @@ export interface GameCommand {
   decision?: TeamDecision;
   type: CommandType; cueId?: string; teamId?: string; correct?: boolean; delta?: number; ability?: Ability;
   name?: string; color?: string; emblem?: string; avatarId?: string; memberId?: string;
-  ready?: boolean; phase?: Phase; enabled?: boolean; reaction?: string; settings?: Partial<ShowSettings>;
+  clearPlayers?: boolean; ready?: boolean; phase?: Phase; enabled?: boolean; reaction?: string; settings?: Partial<ShowSettings>;
   questionId?: string; answerId?: string; text?: string; hintIndex?: number;
 }
 export interface CommandEnvelope { id: string; expectedRevision?: number; command: GameCommand }
@@ -120,7 +120,7 @@ export interface MediaRecord {
   id: string; name: string; mime: string; bytes: number; kind: 'audio' | 'image' | 'video';
   duration: number | null; peaks: number[]; createdAt: number; valid: boolean;
 }
-export interface ConnectionState { status: 'connecting' | 'online' | 'offline' | 'rehearsal'; error: string | null }
+export interface ConnectionState { revoked?: boolean; status: 'connecting' | 'online' | 'offline' | 'rehearsal'; error: string | null }
 export interface ShowClient {
   getView(): GameView | null; getActor(): Actor | null; getConnection(): ConnectionState;
   subscribe(listener: () => void): () => void;

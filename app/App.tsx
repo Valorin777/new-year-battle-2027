@@ -46,6 +46,18 @@ export default function App() {
   const connection = useSyncExternalStore(client.subscribe, client.getConnection);
   const actor = client.getActor();
   useEffect(() => {
+    if (!connection.revoked || !actor?.teamId || active.current !== client) return;
+    if (readRoleSession('player')?.actor.id === actor.id) localStorage.removeItem(PLAYER_SESSION_KEY);
+    const params = new URLSearchParams();
+    const code = view?.health.joinCode || getLiveConfig().joinCode;
+    if (code) params.set('code', code);
+    if (client.getServerUrl()) params.set('server', client.getServerUrl());
+    client.disconnect();
+    active.current = new EmptyClient();
+    setClient(active.current);
+    location.hash = '/join?' + params;
+  }, [client, connection.revoked, actor, view]);
+  useEffect(() => {
     const change = () => {
       const next = getRoute();
       if (next.path === '/tour' || readOnlyActive.current) { location.reload(); return; }

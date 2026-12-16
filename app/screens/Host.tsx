@@ -1,3 +1,4 @@
+import ResetGame from "../components/ResetGame";
 import { phoneLink } from '../lib/join-link';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 const ScenarioBrowser = lazy(() => import("../components/ScenarioBrowser"));
@@ -1427,6 +1428,7 @@ function SimpleHost({
           ))}
         </section>
       </div>
+      <ResetGame client={client} />
       {before && (
         <footer className="simple-host-footer">
           <a href={join.href} target="_blank" rel="noopener">

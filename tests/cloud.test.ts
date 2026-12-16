@@ -261,3 +261,22 @@ it('allows staff to pass only a pending team and protects a competing phone answ
   expect(f.db.game.state.teams[1].score).toBe(0);
   expect(f.db.game.state.teams[1].wrongAnswers).toBe(0);
 });
+
+it('resets the entire roster only for admins and frees captain seats', async () => {
+  const f = await automaticFixture();
+  const reset = { type: 'reset', clearPlayers: true } as const;
+  const old = f.captains[0].token;
+  expect((await f.command(reset,old)).data.ok).toBeFalsy();
+  await f.command({type:'adjustScore', teamId:'polar', delta:5});
+  const id = crypto.randomUUID();
+  expect((await f.command(reset,f.tokens.admin,'test-host-main',id)).data.ok).toBe(true);
+  expect(f.db.game.state.phase).toBe('intro');
+  expect(f.db.game.state.teams.every(t=>!t.members.length && !t.captainId && !t.ready && !t.score)).toBe(true);
+  expect(f.db.game.undo).toHaveLength(0);
+  expect(f.db.game.backups.at(-1)?.state.teams[0].score).toBe(5);
+  expect((await f.api('/api/view',old)).status).toBe(401);
+  const next = await f.join('polar');
+  expect(next.actor.role).toBe('captain');
+  await f.command(reset,f.tokens.admin,'test-host-main',id);
+  expect(f.db.game.state.teams[0].captainId).toBe(next.actor.id);
+});
