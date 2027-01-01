@@ -33,6 +33,13 @@ function answer(state: GameState, pack: Scenario, teamId: string, text = 'Harry 
 const code = (work: () => unknown) => { try { work(); } catch (error) { return error instanceof GameError ? error.code : 'OTHER'; } return null; };
 
 describe('automatic answers: authority and privacy', () => {
+  it('accepts every catalogue option id over the wire', () => {
+    for (const option of ANSWER_CATALOG) expect(commandSchema.safeParse({id:'answer-test-001', command:{type:'submitAnswer', questionId:'words-01', hintIndex:0, answerId:option.id}}).success, option.id).toBe(true);
+  });
+  it('keeps strict ID validation for other fields', () => {
+    expect(commandSchema.safeParse({id:'answer-test-001', command:{type:'submitAnswer', questionId:'words-ь', hintIndex:0, answerId:'film-ivan-vasilьevich-menyaet-professiyu'}}).success).toBe(false);
+  });
+
   it('opens only after actual sound starts and records a server receipt without exposing another team’s answer', () => {
     const pack = fixture(); let state = prepared(pack);
     expect(viewFor(state, pack, captain(), health).answerStatus?.open).toBe(false);

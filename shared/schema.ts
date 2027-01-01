@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { GameState, Scenario } from './model';
 const short = z.string().trim().min(1).max(100);
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/).refine(value => !['__proto__', 'prototype', 'constructor', 'toString', 'hasOwnProperty'].includes(value), 'Недопустимый идентификатор');
+// Legacy catalogue IDs include soft/hard signs; keep existing IDs compatible with open clients.
+const answerIdentifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_ьъ-]{0,100}$/u).refine(value => !['__proto__', 'prototype', 'constructor', 'toString', 'hasOwnProperty'].includes(value), 'Недопустимый идентификатор');
 const seconds = z.number().finite().min(0).max(24 * 3600);
 export const settingsSchema = z.object({
   teamPaced: z.boolean().optional(),
@@ -23,7 +25,7 @@ export const scenarioSchema = z.object({ schemaVersion: z.literal(1), title: sho
 });
 export const commandSchema = z.object({ id: z.string().min(8).max(100), expectedRevision: z.number().int().nonnegative().optional(), command: z.object({
   type: z.enum(['start', 'next', 'skipIntro', 'ready', 'play', 'audioClaim', 'audioReady', 'audioEnded', 'buzz', 'answer', 'submitAnswer', 'hint', 'reveal', 'pause', 'resume', 'skip', 'replay', 'undo', 'adjustScore', 'ability', 'setTeam', 'assignCaptain', 'special', 'scene', 'autopilot', 'reset', 'finale', 'reaction', 'setSettings', 'tick']),
-  decision: z.enum(['more','pass']).optional(), questionId: identifier.optional(), answerId: identifier.optional(), hintIndex: z.number().int().min(0).max(4).optional(), text: z.string().trim().min(1).max(500).optional(),
+  decision: z.enum(['more','pass']).optional(), questionId: identifier.optional(), answerId: answerIdentifier.optional(), hintIndex: z.number().int().min(0).max(4).optional(), text: z.string().trim().min(1).max(500).optional(),
   cueId: z.string().max(300).optional(), teamId: identifier.optional(), correct: z.boolean().optional(), delta: z.number().int().min(-1000).max(1000).optional(), ability: z.enum(['double', 'second', 'joker']).optional(), name: z.string().trim().min(1).max(40).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), emblem: z.string().max(30).optional(), avatarId: identifier.optional(), memberId: short.optional(), clearPlayers: z.boolean().optional(), ready: z.boolean().optional(), phase: z.enum(['intro', 'lobby', 'rules', 'countdown', 'round-intro', 'question-ready', 'playing', 'buzz-open', 'answering', 'correct', 'wrong', 'reveal', 'question-results', 'round-results', 'break', 'final-countdown', 'nominations', 'podium-third', 'podium-second', 'winner', 'results', 'paused', 'technical-pause']).optional(), enabled: z.boolean().optional(), reaction: z.enum(['applause', 'clap', 'signal', 'fire', 'wow', 'heart']).optional(), settings: settingsSchema.partial().optional(),
 }).strict() }).strict().superRefine((packet, ctx) => {
   if (packet.command.type === 'submitAnswer') {
@@ -50,7 +52,7 @@ const teamSchema = z.object({
 const eventSchema = z.object({ id: short, at: instant, type: short, text: z.string().max(1000), teamId: teamIdSchema.optional(), delta: score.optional(), roundId: identifier.optional(), questionId: identifier.optional(), reaction: z.string().max(20).optional() }).strict();
 const answerSubmissionSchema = z.object({
   decision: z.enum(['more','pass']).optional(),
-  questionId: identifier, teamId: teamIdSchema, answerId: identifier.optional(), text: z.string().min(1).max(500),
+  questionId: identifier, teamId: teamIdSchema, answerId: answerIdentifier.optional(), text: z.string().min(1).max(500),
   receivedAt: instant, elapsedMs: instant, order: z.number().int().min(1).max(15), correct: z.boolean(), points: z.number().int().min(0).max(80),
   rank: z.number().int().min(1).max(3).optional(), hintIndex: z.number().int().min(0).max(4), basePoints: z.number().int().min(1).max(80), doubled: z.boolean().optional(), wrongAttempts: z.number().int().min(0).max(5).optional(), awarded: z.boolean().optional(),
 }).strict();
