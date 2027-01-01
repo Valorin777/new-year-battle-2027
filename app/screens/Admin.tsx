@@ -2285,6 +2285,7 @@ export default function Admin({ client, view, actor }: Props) {
 
           {section === "teams" && (
             <div className="production-teams-editor">
+              <div style={{gridColumn:"1 / -1"}}><ManualScoreEditor client={client} view={view}/></div>
               {view.teams.map((team) => (
                 <section className="production-panel" key={team.id}>
                   <div className="production-section-heading">
@@ -3331,6 +3332,63 @@ function matchUploadQuestion(
     : undefined;
 }
 
+function ManualScoreEditor({ client, view }: { client: ShowClient; view: GameView }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(false);
+  const pending = useRef(false);
+  const connection = client.getConnection().status;
+  const disabled = busy || (connection !== "online" && connection !== "rehearsal");
+  const apply = async (teamId: string, value: string) => {
+    if (pending.current || disabled) return;
+    const target = Number(value);
+    const team = client.getView()?.teams.find((item) => item.id === teamId);
+    if (!team || !value.trim() || !Number.isSafeInteger(target) || target < 0 || Math.abs(target - team.score) > 1000) {
+      setError(true);
+      setMessage("Введите целый неотрицательный счёт. За раз можно изменить не более чем на 1000 баллов.");
+      return;
+    }
+    const delta = target - team.score;
+    if (!delta) { setError(false); setMessage("Этот счёт уже установлен."); return; }
+    pending.current = true;
+    setBusy(true);
+    setError(false);
+    setMessage("");
+    try {
+      const result = await client.command({ type: "adjustScore", teamId, delta });
+      if (!result.ok) throw new Error(result.error || "Корректировка не принята.");
+      const confirmed = result.view?.teams.find((item) => item.id === teamId) || client.getView()?.teams.find((item) => item.id === teamId);
+      setValues((previous) => { const next = { ...previous }; delete next[teamId]; return next; });
+      setMessage(confirmed ? `${team.name}: подтверждённый счёт ${confirmed.score}.` : "Корректировка принята. Дождитесь обновления счёта.");
+    } catch (e) {
+      setError(true);
+      setMessage(e instanceof Error ? e.message : "Нет подтверждения от сервера. Проверьте текущий счёт перед повтором.");
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  return <section className="production-panel" aria-label="Ручная корректировка баллов" style={{marginBlock:12}}>
+    <h2>Ручная корректировка баллов</h2>
+    <p className="production-help">Введи итоговый счёт каждой команды. Лучше делать это на паузе, чтобы автоматическое начисление не изменило результат одновременно.</p>
+    <div style={{display:"grid",gap:12}}>
+      {view.teams.map((team) => <form key={team.id} onSubmit={(event) => { event.preventDefault(); void apply(team.id, values[team.id] ?? String(team.score)); }} style={{display:"grid",gap:8,gridTemplateColumns:"minmax(0,1fr) minmax(100px,auto)",alignItems:"end"}}>
+        <div><strong>{team.name}</strong><div>Сейчас: {team.score}</div></div>
+        <div style={{display:"flex",gap:6,justifyContent:"flex-end"}}>
+          <button type="button" className="production-button" aria-label={`Снять 1 балл у ${team.name}`} disabled={disabled || team.score <= 0} onClick={() => void apply(team.id, String(Math.max(0, (client.getView()?.teams.find((item) => item.id === team.id)?.score ?? team.score) - 1)))}>−1</button>
+          <button type="button" className="production-button" aria-label={`Добавить 1 балл команде ${team.name}`} disabled={disabled} onClick={() => void apply(team.id, String((client.getView()?.teams.find((item) => item.id === team.id)?.score ?? team.score) + 1))}>+1</button>
+        </div>
+        <label style={{display:"grid",gap:4}}>Новый счёт
+          <input type="number" inputMode="numeric" min="0" step="1" required disabled={disabled} aria-label={`Новый счёт команды ${team.name}`} value={values[team.id] ?? String(team.score)} onChange={(event) => setValues((previous) => ({...previous, [team.id]: event.target.value}))} style={{width:"100%",fontSize:16,padding:8,boxSizing:"border-box"}}/>
+        </label>
+        <button type="submit" className="production-button primary" disabled={disabled}>Установить</button>
+      </form>)}
+    </div>
+    {message && <p role={error ? "alert" : "status"} className={error ? "simple-error" : "production-help"}>{message}</p>}
+  </section>;
+}
+
 function SimpleSetup({
   client,
   view,
@@ -3454,6 +3512,10 @@ function SimpleSetup({
           Расширенные настройки
         </button>
       </header>
+      <details className="simple-setup-card" style={{marginBlock:12}}>
+        <summary style={{cursor:"pointer",fontWeight:650,padding:8}}>Управление баллами команд</summary>
+        <ManualScoreEditor client={client} view={view}/>
+      </details>
       <nav className="simple-setup-steps" aria-label="Три шага подготовки">
         {["Команды", "Музыка", "Начать"].map((title, index) => (
           <button
