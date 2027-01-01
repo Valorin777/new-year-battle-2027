@@ -168,6 +168,29 @@ export default function TV({ client, view, actor }: Props) {
   const displayView = preview && view && previewPhases.includes(override) ? { ...view, phase: override } : view;
   const engine = useMemo(() => new TVAudioEngine(client), [client]); const engineRef = useRef(engine); engineRef.current = engine;
   const stage = useRef<HTMLDivElement>(null); const [activated, setActivated] = useState(false); const [audioError, setAudioError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const fullDocument = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+  const fullElement = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  const [fullscreen, setFullscreen] = useState(() => Boolean(fullDocument.fullscreenElement || fullDocument.webkitFullscreenElement));
+  const [fullscreenHint, setFullscreenHint] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullscreen(Boolean(fullDocument.fullscreenElement || fullDocument.webkitFullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => { document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); };
+  }, [fullDocument]);
+  async function toggleFullscreen() {
+    setFullscreenHint(false);
+    try {
+      if (fullDocument.fullscreenElement || fullDocument.webkitFullscreenElement) {
+        if (fullDocument.exitFullscreen) await fullDocument.exitFullscreen();
+        else if (fullDocument.webkitExitFullscreen) fullDocument.webkitExitFullscreen();
+      } else if (fullElement.requestFullscreen) await fullElement.requestFullscreen();
+      else if (fullElement.webkitRequestFullscreen) fullElement.webkitRequestFullscreen();
+      else setFullscreenHint(true);
+    } catch { setFullscreenHint(true); }
+  }
+  const fullscreenLabel = fullscreen ? 'Выйти из полного экрана' : 'Развернуть экран';
+  const fullscreenHelp = 'На iPhone: поверните экран горизонтально и в меню страницы Safari выберите «Скрыть панель инструментов», если доступно. На компьютере используйте полноэкранный режим браузера.';
   const [preparedCueId, setPreparedCueId] = useState<string | null>(null); const [audioBlocked, setAudioBlocked] = useState(false);
   const [pageVisible, setPageVisible] = useState(() => !document.hidden); const hiddenCue = useRef<string | null>(null);
   const played = useRef(new Set<string>()); const mounted = useRef(true); const previousPhase = useRef<Phase | null>(null); const previousGolden = useRef(''); const lastEvent = useRef('');
@@ -292,11 +315,11 @@ export default function TV({ client, view, actor }: Props) {
   else if (['paused', 'technical-pause'].includes(phase)) content = <section className="tv-scene tv-pause"><div className="tv-pause-symbol" aria-hidden="true"><i/><i/></div><p className="tv-eyeline">{phase === 'technical-pause' ? 'Праздник подождёт минутку' : 'Небольшая пауза'}</p><h1 data-motion="title">Ёлки на месте.<br/>Баллы тоже.</h1><p>{phase === 'technical-pause' ? 'Ведущие проверяют подключение. Скоро продолжим.' : 'Продолжим по сигналу ведущего. Можно выдохнуть.'}</p></section>;
   else content = <CeremonyScene view={displayView} seconds={seconds}/>;
   return <main className={`tv-page ${displayView?.settings.lowGraphics ? 'low-graphics' : ''} ${reduced ? 'reduced-motion' : ''}`}><div ref={stage} className={`tv-frame tv-stage ${displayView?.golden ? 'golden-frame' : ''} transition-${displayView?.round?.transition || 'ribbon'}`} data-phase={phase} data-round={displayView?.round?.id || 'classics'} data-question={displayView?.question?.id || ''}>
-    <header className="tv-header"><Brand/><span>{displayView?.mode === 'rehearsal' ? 'Репетиция · играем с виртуальными командами' : 'Первое января. Начинаем год со своих.'}</span></header><div className="tv-scene-slot" key={sceneKey}>{content}</div>
+    <header className="tv-header"><Brand/><span>{displayView?.mode === 'rehearsal' ? 'Репетиция · играем с виртуальными командами' : 'Первое января. Начинаем год со своих.'}</span>{(activated || preview || !canAudio) && <button type="button" className="tv-fullscreen-button" aria-label={fullscreenLabel} title={fullscreenLabel} aria-pressed={fullscreen} onClick={toggleFullscreen} style={{flexShrink:0,display:'grid',placeItems:'center',width:'max(28px,3cqw)',height:'max(28px,3cqw)',padding:4,border:'1px solid #f4ebcb80',borderRadius:8,background:'#052e28',color:'#f4ebcb',cursor:'pointer'}}><svg aria-hidden="true" width="72%" height="72%" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{fullscreen ? <path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/> : <path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/>}</svg></button>}</header>{fullscreenHint && (activated || preview || !canAudio) && <div role="status" style={{position:'absolute',top:'7cqw',right:'4cqw',zIndex:50,maxWidth:'min(85%,420px)',background:'#052e28',color:'#fff',padding:10,borderRadius:8,fontSize:'max(12px,1.1cqw)'}}>{fullscreenHelp}<button type="button" onClick={()=>setFullscreenHint(false)} style={{display:'block',marginTop:6}}>Закрыть</button></div>}<div className="tv-scene-slot" key={sceneKey}>{content}</div>
     {displayView && visibleScores && <Scoreboard answers={['question-ready', 'playing', 'buzz-open'].includes(phase) ? displayView.answerStatus : undefined} teams={displayView.teams} compact={!expandedScores} activeTeamId={displayView.capturedTeamId || (phase === 'correct' ? displayView.lastCorrectTeamId : null)} activeLabel={phase === 'correct' ? 'Ответ засчитан' : 'Команда отвечает'} blockedTeamIds={displayView.blockedTeamIds} animate={!reduced}/>}
     {overlay && <div className={`tv-event-toast event-${overlay.type}`} role="status"><SignalMark/><span>{overlay.text}</span></div>}
     {offline && <div className="tv-connection-curtain" role="status"><SignalMark/><h2>Возвращаем праздник.</h2><p>Телевизор потерял связь.<br/>Баллы сохранены, подключение восстановится автоматически.</p></div>}
-    {!activated && !preview && canAudio && <div className="tv-audio-gate" role="dialog" aria-modal="true" aria-labelledby="tv-audio-title"><div><Ornament label="♪"/><h2 id="tv-audio-title">Включаем<br/>праздник!</h2><p>Нажмите один раз — дальше музыка звучит сама.<br/>Весь звук идёт с телевизора.</p><button className="show-button primary" onClick={activate} disabled={busy}>{busy ? 'Включаем…' : 'Включить звук'}</button><button className="show-button quiet" onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)}>Развернуть экран</button>{audioError && <p className="show-error" role="alert">{audioError}</p>}</div></div>}
+    {!activated && !preview && canAudio && <div className="tv-audio-gate" role="dialog" aria-modal="true" aria-labelledby="tv-audio-title"><div><Ornament label="♪"/><h2 id="tv-audio-title">Включаем<br/>праздник!</h2><p>Нажмите один раз — дальше музыка звучит сама.<br/>Весь звук идёт с телевизора.</p><button className="show-button primary" onClick={activate} disabled={busy}>{busy ? 'Включаем…' : 'Включить звук'}</button><button className="show-button quiet" onClick={toggleFullscreen}>{fullscreenLabel}</button>{fullscreenHint && <p role="status">{fullscreenHelp}</p>}{audioError && <p className="show-error" role="alert">{audioError}</p>}</div></div>}
     {activated && audioError && !preview && <div className="tv-audio-error" role="alert"><strong>Проверим звук</strong><span>{audioError}</span><button onClick={() => { played.current.clear(); setActivated(false); }}>Подключить звук заново</button></div>}
   </div></main>;
 }
