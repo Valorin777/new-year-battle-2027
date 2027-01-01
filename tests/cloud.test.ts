@@ -71,6 +71,13 @@ describe('cloud automatic answer protocol',()=>{
     expect(snapshot.state.answerSubmissions[0].text).toBe('CLOUD_PRIVATE_ANSWER');
   });
 
+  it('accepts a legacy Cyrillic catalogue choice and preserves a valid snapshot',async()=>{
+    const f=await automaticFixture();const captain=f.captains[0];
+    const result=await f.command({type:'submitAnswer',questionId:f.question.id,hintIndex:0,answerId:'film-ivan-vasilьevich-menyaet-professiyu'},captain.token,'legacy-catalogue');
+    expect(result.data.ok).toBe(true);expect(f.db.game.state.answerSubmissions?.[0].answerId).toBe('film-ivan-vasilьevich-menyaet-professiyu');
+    expect(validateSnapshot((await f.api('/api/admin/snapshot')).data).state.answerSubmissions?.[0].correct).toBe(false);
+  });
+
   it('rejects forged question, hint, clock and captain claims at HTTP without changing submitted answers',async()=>{
     const f=await automaticFixture();const spectator=await f.join('polar');const captain=f.captains[0];const command:GameCommand={type:'submitAnswer',questionId:f.question.id,hintIndex:0,text:'CLOUD_PRIVATE_ANSWER'};
     expect((await f.command(command,spectator.token,'auto-spectator')).data.code).toBe('CAPTAIN_REQUIRED');
